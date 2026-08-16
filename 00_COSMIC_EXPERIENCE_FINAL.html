@@ -384,16 +384,18 @@
     /* Custom cursor dot — hidden on touch devices (coarse pointer) */
     #cursorDot {
       position: fixed;
-      width: 10px; height: 10px;
+      width: 16px; height: 16px;
       border-radius: 50%;
       background: var(--neon);
-      box-shadow: 0 0 12px 4px rgba(0,255,156,0.8);
+      box-shadow: 0 0 20px 6px rgba(0,255,156,0.9),
+                  0 0 40px 12px rgba(0,255,156,0.5);
       pointer-events: none;
       z-index: 9001;
       transform: translate(-50%, -50%);
       transition: width .12s ease, height .12s ease,
                   background .12s ease;
       will-change: left, top;
+      opacity: 1;
     }
     /* Hide custom cursor on touch screens; restore default on mobile */
     @media (pointer: coarse) {
