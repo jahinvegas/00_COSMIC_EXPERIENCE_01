@@ -183,7 +183,15 @@
       pointer-events: auto;
       backdrop-filter: blur(6px);
     }
-    .radial-item span { display: none; }
+    .radial-item span { 
+      display: block; 
+      font-size: 16px; 
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--neon), var(--accent));
+      -webkit-background-clip: text; 
+      background-clip: text;
+      color: transparent;
+    }
     /* Tooltip label above each radial item */
     .radial-item::after {
       content: attr(data-label);
