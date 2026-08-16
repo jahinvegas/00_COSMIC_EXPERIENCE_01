@@ -1,0 +1,2799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!--
+  ╔══════════════════════════════════════════════════════════════════════════════╗
+  ║  IM AI — Cosmic Experience  •  Single-file cinematic site  (FINAL)          ║
+  ║                                                                              ║
+  ║  BASE FIXES applied from prior audit:                                        ║
+  ║  FIX-1   audioStatus initial text "Audio: off" (not stale "playing scene5") ║
+  ║  FIX-2   aria-modal="true" on both popup dialogs                            ║
+  ║  FIX-3   playKick/Snare/Hat default time uses audioCtx?.currentTime??0      ║
+  ║  FIX-4   downloadHTMLPackage real newlines (\n not \\n)                     ║
+  ║  FIX-5   downloadShotChartTXT .join('\n') corrected                         ║
+  ║  FIX-6   triggerIMAI no longer reassigns c.width/c.height                   ║
+  ║  FIX-7   triggerIMAI restores ctx.textAlign/textBaseline after glitch       ║
+  ║  FIX-8   Dead variable `eggsFound` removed                                  ║
+  ║  FIX-9   Popup outside-click correctly excludes all openers                 ║
+  ║  FIX-10  globalPlaying resets to false when audio stops                     ║
+  ║  FIX-11  creditsRolling clearTimeout guard prevents overlapping timers      ║
+  ║  FIX-12  aria-live="polite" on audioStatus for screen-reader feedback       ║
+  ║                                                                              ║
+  ║  SIX ENHANCEMENTS integrated & documented:                                   ║
+  ║  E1  Cursor Glow Trail    — neon particle trail on full-screen canvas        ║
+  ║  E2  Magnetic Buttons     — cursor pull + spring return + ripple burst       ║
+  ║  E3  Parallax Star Field  — 3-layer stars, mouse parallax, shooting stars    ║
+  ║  E4  Holographic Scenes   — enter animations, active glow, HUD badges        ║
+  ║  E5  Audio Visualizer     — 80-bar symmetric waveform bar above footer       ║
+  ║  E6  Background Glitch    — beat-reactive scanline glitch overlay            ║
+  ╚══════════════════════════════════════════════════════════════════════════════╝
+  -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IM AI — Cinematic Cosmic Experience</title>
+
+  <style>
+    /* ════════════════════════════════════════════════════════════════════
+       §1  DESIGN TOKENS  (CSS custom properties used throughout the file)
+       ════════════════════════════════════════════════════════════════════ */
+    :root {
+      --bg:           #02030a;
+      --glass:        rgba(255,255,255,0.04);
+      --neon:         #00ff9c;
+      --neon-2:       #6effff;
+      --accent:       #ff3dcb;
+      --muted:        #9aa5b1;
+      --glass-border: rgba(255,255,255,0.06);
+      --blur:         12px;
+      --max-width:    1300px;
+      --ui-z:         999;
+      --nav-orb-size: 76px;
+      --radial-radius:140px;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §2  RESET + BASE
+       ════════════════════════════════════════════════════════════════════ */
+    html, body {
+      height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(1200px 700px at 10% 10%, rgba(0,60,80,0.06), transparent),
+        linear-gradient(180deg, #02030a 0%, #030214 60%);
+      color: #e7f7ff;
+      font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--neon-2); text-decoration: none; }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §3  APP SHELL
+       ════════════════════════════════════════════════════════════════════ */
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    header.topbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 22px;
+      position: fixed;
+      top: 12px; left: 0; right: 0;
+      z-index: var(--ui-z);
+    }
+    .project-id {
+      display: flex; align-items: center; gap: 12px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid var(--glass-border);
+      padding: 8px 14px; border-radius: 12px;
+      backdrop-filter: blur(6px);
+    }
+    .project-id .logo {
+      width: 40px; height: 40px; border-radius: 8px;
+      background: linear-gradient(135deg, #00ff9c, #6effff);
+      box-shadow: 0 6px 24px rgba(0,255,156,0.08),
+                  inset 0 -8px 18px rgba(255,255,255,0.06);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #021;
+    }
+    .meta {
+      display: flex; gap: 18px; align-items: center;
+      color: var(--muted); font-size: 13px;
+    }
+
+    /* ── Radial Navigation Orb ── */
+    .nav-orb {
+      position: fixed; right: 22px; top: 50%;
+      transform: translateY(-50%);
+      z-index: 950;
+      width: var(--nav-orb-size); height: var(--nav-orb-size);
+      display: grid; place-items: center;
+    }
+    .orb-btn {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: linear-gradient(135deg,
+        rgba(255,255,255,0.03), rgba(0,0,0,0.15));
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: 0 8px 30px rgba(0,255,156,0.06),
+                  0 2px 8px rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative;
+      transition: transform .18s ease, box-shadow .18s ease;
+      backdrop-filter: blur(6px) saturate(1.2);
+    }
+    .orb-btn:active { transform: scale(.98); }
+    .orb-core {
+      font-weight: 900;
+      background: linear-gradient(90deg, var(--neon), var(--accent));
+      -webkit-background-clip: text; background-clip: text;
+      color: transparent; font-size: 14px;
+    }
+    .orb-btn::before {
+      content: "";
+      position: absolute; inset: -8px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%,
+        rgba(0,255,156,0.06), transparent 35%);
+      filter: blur(8px); opacity: 0.9;
+      transition: opacity .18s; pointer-events: none;
+    }
+    .nav-orb.open .orb-btn::before { opacity: 1; transform: scale(1.06); }
+
+    /* Radial menu ring */
+    .radial-menu {
+      pointer-events: none;
+      position: absolute;
+      right: calc(var(--nav-orb-size)*0.5 - var(--radial-radius));
+      top:  calc(50% - var(--radial-radius));
+      width: calc(var(--radial-radius)*2);
+      height: calc(var(--radial-radius)*2);
+      transform-origin: center center;
+      transform: scale(0);
+      transition: transform .28s cubic-bezier(.2,.9,.2,1);
+      display: block; z-index: 940;
+    }
+    .nav-orb.open .radial-menu { transform: scale(1); pointer-events: auto; }
+
+    /* Individual nav items on the ring */
+    .radial-item {
+      --size: 52px;
+      position: absolute;
+      left: calc(50% - var(--size)/2);
+      top:  calc(50% - var(--size)/2);
+      width: var(--size); height: var(--size);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      padding: 6px;
+      color: var(--neon-2);
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.02), rgba(0,0,0,0.12));
+      border: 1px solid rgba(255,255,255,0.04);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+      transition: transform .36s cubic-bezier(.2,.9,.2,1), opacity .18s;
+      text-align: center; font-weight: 700; font-size: 11px;
+      pointer-events: auto;
+      backdrop-filter: blur(6px);
+    }
+    .radial-item span { display: none; }
+    /* Tooltip label above each radial item */
+    .radial-item::after {
+      content: attr(data-label);
+      position: absolute;
+      bottom: calc(100% + 10px); left: 50%;
+      transform: translateX(-50%);
+      background: rgba(2,4,10,0.9);
+      padding: 6px 10px; border-radius: 8px;
+      font-size: 12px; color: var(--muted);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity .12s, transform .12s;
+      pointer-events: none;
+    }
+    .radial-item:hover::after,
+    .radial-item:focus::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+    .radial-item.active {
+      background: linear-gradient(90deg,
+        rgba(0,255,156,0.12), rgba(110,255,255,0.06));
+      box-shadow: 0 10px 36px rgba(0,255,156,0.06),
+                  inset 0 -6px 18px rgba(255,255,255,0.02);
+      color: var(--neon);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §4  LAYOUT — main view + section scenes
+       ════════════════════════════════════════════════════════════════════ */
+    main.view {
+      width: 100%; max-width: var(--max-width);
+      margin-top: 74px; margin-bottom: 78px;
+      position: relative; z-index: 1;
+    }
+    section.scene {
+      min-height: calc(100vh - 170px);
+      margin: 60px auto; border-radius: 18px;
+      overflow: hidden;
+      display: grid; grid-template-columns: 1fr 420px;
+      gap: 28px; align-items: stretch;
+      background: linear-gradient(180deg,
+        rgba(5,10,20,0.6), rgba(2,3,10,0.65));
+      border: 1px solid rgba(255,255,255,0.03);
+      padding: 22px;
+      box-shadow: 0 18px 60px rgba(0,0,0,0.6);
+    }
+    /* Stage (left canvas column) */
+    .stage {
+      position: relative; border-radius: 14px;
+      overflow: hidden; min-height: 520px;
+      background: linear-gradient(135deg,
+        rgba(0,0,0,0.15), rgba(3,6,18,0.7));
+      box-shadow: inset 0 0 80px rgba(0,255,156,0.02);
+      display: flex; flex-direction: column;
+    }
+    .stage .title-card {
+      padding: 20px;
+      display: flex; align-items: center;
+      justify-content: space-between;
+      gap: 18px; flex-wrap: wrap;
+    }
+    .title-card h1 {
+      font-size: 24px; letter-spacing: 0.6px;
+      margin: 0; color: transparent;
+      background: linear-gradient(90deg, var(--neon), var(--accent));
+      -webkit-background-clip: text; background-clip: text;
+    }
+    .title-card .scene-name {
+      font-weight: 700; font-size: 14px; color: var(--muted);
+    }
+    canvas.stage-canvas { flex: 1; display: block; width: 100%; height: 100%; }
+
+    /* Panel (right info column) */
+    aside.panel {
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius: 12px; padding: 18px;
+      border: 1px solid rgba(255,255,255,0.03);
+      display: flex; flex-direction: column; gap: 14px;
+      min-height: 520px;
+    }
+    .panel h3 { margin: 0; font-size: 16px; color: var(--neon-2); }
+    .panel .block {
+      background: rgba(0,0,0,0.25); padding: 12px;
+      border-radius: 10px; border: 1px solid rgba(255,255,255,0.02);
+      color: var(--muted);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §5  UI COMPONENTS — buttons, CTA row, footer, glyphs
+       ════════════════════════════════════════════════════════════════════ */
+    .cta {
+      display: inline-flex; gap: 10px;
+      margin-top: 6px; flex-wrap: wrap;
+    }
+    .btn {
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      color: var(--neon-2); padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer; font-weight: 700;
+      letter-spacing: 0.6px;
+      transition: transform .14s ease, box-shadow .14s ease,
+                  background .14s ease, border-color .14s ease;
+    }
+    .btn:hover {
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border-color: rgba(110,255,255,0.18);
+      box-shadow: 0 4px 18px rgba(0,255,156,0.08);
+      transform: translateY(-1px);
+    }
+    .btn:active { transform: translateY(1px) scale(.998); }
+    .btn.alt {
+      background: linear-gradient(90deg, #07121a, #031019);
+      color: var(--accent);
+      border: 1px solid rgba(255,61,203,0.12);
+    }
+    .btn.active-scene { color: var(--neon); border-color: rgba(0,255,156,0.3); }
+
+    /* Footer */
+    footer {
+      width: 100%;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px 22px;
+      position: fixed; bottom: 10px; left: 0; right: 0;
+      z-index: var(--ui-z);
+    }
+    .footer-inner {
+      width: 100%; max-width: var(--max-width);
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 12px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.02), transparent);
+      padding: 10px 16px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand .mark {
+      width: 46px; height: 46px; border-radius: 10px;
+      background: linear-gradient(135deg, #00ff9c, #ff3dcb);
+      display: flex; align-items: center; justify-content: center;
+      color: #021; font-weight: 800;
+    }
+    .copyright { font-size: 13px; color: var(--muted); }
+
+    /* Decorative background glyphs */
+    .glyphs { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+    .glyph  { position: absolute; transform-origin: center; opacity: .06; mix-blend-mode: screen; }
+
+    /* Popups / dialogs */
+    .popup {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%,-50%) scale(.98);
+      z-index: 1200; min-width: 320px; max-width: 900px;
+      background: linear-gradient(180deg,
+        rgba(5,8,12,0.98), rgba(3,3,6,0.94));
+      border-radius: 12px; padding: 16px;
+      border: 1px solid rgba(255,255,255,0.04);
+      box-shadow: 0 30px 90px rgba(0,0,0,0.75);
+      display: none;
+    }
+    .popup.open {
+      display: block;
+      animation: popupIn .22s ease forwards;
+    }
+    @keyframes popupIn {
+      from { opacity: 0; transform: translate(-50%,-50%) scale(.96); }
+      to   { opacity: 1; transform: translate(-50%,-50%) scale(1);   }
+    }
+    .text-roll {
+      max-height: 240px; overflow: auto;
+      font-family: monospace; font-size: 13px; color: var(--muted);
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), transparent);
+      padding: 12px; border-radius: 8px; white-space: pre-wrap;
+    }
+
+    /* Range slider */
+    input[type=range] { width: 100%; accent-color: var(--neon); cursor: pointer; }
+
+    /* Strobe accessibility warning */
+    .strobe-warn { font-size: 11px; color: var(--accent); margin-top: 4px; }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §6  ENHANCEMENT 1 — Cursor Glow Trail
+            Full-screen transparent canvas overlay with neon particle trail.
+            Custom dot replaces the OS cursor on pointer devices.
+       ════════════════════════════════════════════════════════════════════ */
+    #cursorGlowCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9000;          /* above everything except system chrome */
+    }
+    /* Custom cursor dot — hidden on touch devices (coarse pointer) */
+    #cursorDot {
+      position: fixed;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--neon);
+      box-shadow: 0 0 12px 4px rgba(0,255,156,0.8);
+      pointer-events: none;
+      z-index: 9001;
+      transform: translate(-50%, -50%);
+      transition: width .12s ease, height .12s ease,
+                  background .12s ease;
+      will-change: left, top;
+    }
+    /* Hide custom cursor on touch screens; restore default on mobile */
+    @media (pointer: coarse) {
+      body         { cursor: auto !important; }
+      #cursorDot   { display: none; }
+    }
+    /* Hide native cursor on fine-pointer (desktop) devices */
+    @media (pointer: fine) {
+      body { cursor: none; }
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §7  ENHANCEMENT 2 — Magnetic Buttons
+            Buttons have will-change:transform so the GPU handles the pull.
+            Ripple burst spawned on click as a child <span>.
+       ════════════════════════════════════════════════════════════════════ */
+    .btn, .orb-btn, .radial-item {
+      will-change: transform;       /* GPU-composited for smooth magnetic pull */
+    }
+    /* Neon ripple that expands from click point */
+    .btn-ripple {
+      position: absolute;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(0,255,156,0.8) 0%, rgba(110,255,255,0) 70%);
+      transform: scale(0);
+      animation: btnRipple 0.55s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes btnRipple {
+      to { transform: scale(28); opacity: 0; }
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §8  ENHANCEMENT 3 — Parallax Star Field
+            Fixed canvas at z-index 0, behind all content (z≥1).
+       ════════════════════════════════════════════════════════════════════ */
+    #starFieldCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.85;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §9  ENHANCEMENT 4 — Holographic Section Transitions
+            Scan overlay, corner brackets, HUD badge, enter/active states.
+       ════════════════════════════════════════════════════════════════════ */
+
+    /* Scan-line that sweeps vertically through a section on navigation */
+    .holo-scan {
+      position: absolute; inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      border-radius: inherit;
+      background: linear-gradient(180deg,
+        rgba(0,255,156,0)    0%,
+        rgba(0,255,156,0.04) 48%,
+        rgba(110,255,255,0.06) 50%,
+        rgba(0,255,156,0)    100%);
+      box-shadow: inset 0 0 30px rgba(0,255,156,0.08);
+      opacity: 0;
+      transform: translateY(-100%);
+    }
+
+    /* Section materializes from below when scrolled into view */
+    @keyframes holoEnter {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scaleY(0.97);
+        filter: brightness(1.4) saturate(2);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scaleY(1);
+        filter: brightness(1) saturate(1);
+      }
+    }
+    .scene.holo-enter {
+      animation: holoEnter 0.52s cubic-bezier(0.22,1,0.36,1) both;
+    }
+
+    /* Pulsing neon border on the currently-visible section */
+    .scene.holo-active {
+      border-color: rgba(0,255,156,0.18) !important;
+      box-shadow:
+        0 18px 60px rgba(0,0,0,0.6),
+        0 0 0 1px rgba(0,255,156,0.06),
+        inset 0 0 40px rgba(0,255,156,0.03) !important;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease;
+    }
+
+    /* Corner bracket decorations injected by JS */
+    .holo-corner {
+      position: absolute;
+      width: 14px; height: 14px;
+      pointer-events: none; z-index: 11;
+    }
+    .holo-corner.tl { top:8px;    left:8px;   border-top:1.5px solid rgba(0,255,156,0.4); border-left:1.5px solid rgba(0,255,156,0.4); }
+    .holo-corner.tr { top:8px;    right:8px;  border-top:1.5px solid rgba(0,255,156,0.4); border-right:1.5px solid rgba(0,255,156,0.4); }
+    .holo-corner.bl { bottom:8px; left:8px;   border-bottom:1.5px solid rgba(0,255,156,0.4); border-left:1.5px solid rgba(0,255,156,0.4); }
+    .holo-corner.br { bottom:8px; right:8px;  border-bottom:1.5px solid rgba(0,255,156,0.4); border-right:1.5px solid rgba(0,255,156,0.4); }
+
+    /* Floating HUD badge — visible only on the active section */
+    .holo-badge {
+      position: absolute;
+      top: -28px; left: 18px;
+      font-size: 11px; font-family: monospace;
+      color: rgba(0,255,156,0.6);
+      letter-spacing: 0.12em;
+      pointer-events: none; z-index: 12;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .scene.holo-active .holo-badge { opacity: 1; }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §10  ENHANCEMENT 5 — Audio Visualizer Waveform Bar
+             Fixed bar above the footer. Fades in when audio is playing.
+       ════════════════════════════════════════════════════════════════════ */
+    #vizBar {
+      position: fixed;
+      bottom: 68px;                       /* sits just above the footer */
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(860px, 96vw);
+      height: 54px;
+      pointer-events: none;
+      z-index: 800;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      border-radius: 8px;
+      filter: drop-shadow(0 0 12px rgba(0,255,156,0.25));
+    }
+    #vizBar.active { opacity: 1; }        /* JS adds this when audio is playing */
+
+    /* ════════════════════════════════════════════════════════════════════
+       §11  ENHANCEMENT 6 — Interactive Background Glitch
+             color-dodge blend keeps glitch slices subtle but visible.
+       ════════════════════════════════════════════════════════════════════ */
+    #glitchCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 1;                         /* behind content (z≥2), above bg */
+      opacity: 0.18;
+      mix-blend-mode: color-dodge;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════
+       §12  RESPONSIVE — mobile overrides
+       ════════════════════════════════════════════════════════════════════ */
+    @media (max-width: 980px) {
+      .nav-orb        { right: 16px; top: auto; bottom: 84px; transform: none; }
+      .radial-item::after { font-size: 12px; }
+      section.scene   { grid-template-columns: 1fr; padding: 14px; margin: 28px 14px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app" id="appRoot">
+
+  <!-- ── Decorative background glyphs (SVG paths, purely visual) ── -->
+  <div class="glyphs" aria-hidden="true">
+    <svg class="glyph" style="left:8%;top:12%;width:260px;height:260px;opacity:.06"
+         viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="g1" x1="0" x2="1">
+          <stop offset="0" stop-color="#00ff9c"/>
+          <stop offset="1" stop-color="#6effff"/>
+        </linearGradient>
+      </defs>
+      <g stroke="url(#g1)" stroke-width="1.6" fill="none">
+        <path d="M20 100 Q60 10 100 100 T180 100"/>
+      </g>
+    </svg>
+    <svg class="glyph" style="right:6%;bottom:22%;width:360px;height:360px;opacity:.04"
+         viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="64" stroke="#ff3dcb" stroke-width="1.2" fill="none"/>
+    </svg>
+  </div>
+
+  <!-- ── E1: Cursor glow trail canvas (behind cursor dot, above all content) ── -->
+  <canvas id="cursorGlowCanvas" aria-hidden="true"></canvas>
+  <!-- ── E1: Custom cursor dot ── -->
+  <div id="cursorDot" aria-hidden="true"></div>
+
+  <!-- ── E3: Parallax star field (z=0, behind everything) ── -->
+  <canvas id="starFieldCanvas" aria-hidden="true"></canvas>
+
+  <!-- ── E6: Glitch overlay canvas (z=1, color-dodge) ── -->
+  <canvas id="glitchCanvas" aria-hidden="true"></canvas>
+
+  <!-- ── E5: Audio waveform visualizer bar (above footer, z=800) ── -->
+  <canvas id="vizBar" aria-hidden="true"></canvas>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       HEADER
+       ════════════════════════════════════════════════════════════════ -->
+  <header class="topbar" role="banner">
+    <div class="project-id">
+      <div class="logo">IM</div>
+      <div>
+        <div style="font-weight:800">IM AI — Cosmic Experience</div>
+        <div style="font-size:12px;color:var(--muted)">The First Genre Invented Off-Planet</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div id="datetimeDisplay"></div>
+      <!-- FIX-1: Correct initial text; FIX-12: aria-live for screen-reader feedback -->
+      <div id="audioStatus" style="color:var(--muted);font-size:13px;"
+           aria-live="polite">Audio: off</div>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       RADIAL NAVIGATION ORB
+       ════════════════════════════════════════════════════════════════ -->
+  <div class="nav-orb" id="navOrb" aria-label="Navigation">
+    <button class="orb-btn" id="orbBtn"
+            aria-expanded="false" aria-controls="radialMenu"
+            aria-label="Open navigation">
+      <span class="orb-core">IM</span>
+    </button>
+    <div class="radial-menu" id="radialMenu" role="menu" aria-hidden="true">
+      <a role="menuitem" class="radial-item" href="#home"   data-label="Launch Deck"                tabindex="0"><span>H</span></a>
+      <a role="menuitem" class="radial-item" href="#scene1" data-label="The Calm Before the Signal" tabindex="0"><span>1</span></a>
+      <a role="menuitem" class="radial-item" href="#scene2" data-label="The Pull-Over"              tabindex="0"><span>2</span></a>
+      <a role="menuitem" class="radial-item" href="#scene3" data-label="The Interrogation Chamber"  tabindex="0"><span>3</span></a>
+      <a role="menuitem" class="radial-item" href="#scene4" data-label="The Cosmic Rebellion"       tabindex="0"><span>4</span></a>
+      <a role="menuitem" class="radial-item" href="#scene5" data-label="The Ascension"              tabindex="0"><span>5</span></a>
+      <a role="menuitem" class="radial-item" href="#scene6" data-label="Credits / After-Gag"        tabindex="0"><span>6</span></a>
+      <a role="menuitem" class="radial-item" href="#about"  data-label="Meet the Crew"              tabindex="0"><span>A</span></a>
+      <a role="menuitem" class="radial-item" href="#shop"   data-label="Merch Drop"                 tabindex="0"><span>S</span></a>
+      <a role="menuitem" class="radial-item" href="#behind" data-label="Behind the Beat"            tabindex="0"><span>B</span></a>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       MAIN CONTENT — all scenes
+       ════════════════════════════════════════════════════════════════ -->
+  <main class="view" role="main">
+
+    <!-- HOME / LAUNCH DECK ─────────────────────────────────────── -->
+    <section id="home" class="scene" data-scene="home"
+             aria-labelledby="title-home" tabindex="-1">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-home">LAUNCH DECK</h1>
+            <div class="scene-name">Trailer • Autoplay teaser loop (canvas)</div>
+          </div>
+          <div class="cta">
+            <button class="btn" id="enterBtn">Enter the Experience</button>
+            <button class="btn alt" id="trailerBtn">Watch the Trailer</button>
+            <button class="btn" id="behindBtn">Behind the Beat</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvasHome" data-mode="home"></canvas>
+      </div>
+      <aside class="panel" aria-labelledby="panel-home-title">
+        <h3 id="panel-home-title">Launch Brief</h3>
+        <div class="block"><strong>Slogan:</strong><br>"The First Genre Invented Off-Planet"</div>
+        <div class="block"><strong>Trailer:</strong><br>Canvas-generated loop — pulse-reactive to the audio engine.</div>
+        <div class="block"><strong>Controls</strong><br>
+          • "Enter the Experience" — starts audio &amp; navigates to Scene 1.<br>
+          • Radial orb (right edge) — jump to any scene.<br>
+          • Keys <kbd>1</kbd>–<kbd>6</kbd> jump scenes; <kbd>H</kbd> = Home; <kbd>D</kbd> = Download.
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 1 — THE CALM BEFORE THE SIGNAL ───────────────────── -->
+    <section id="scene1" class="scene" data-scene="scene1"
+             aria-labelledby="title-scene1">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene1">THE CALM BEFORE THE SIGNAL</h1>
+            <div class="scene-name">Slow heartbeat bass • Neon Cart Barn</div>
+          </div>
+          <div class="cta">
+            <button class="btn" data-play-scene="scene1"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+            <button class="btn alt" data-snap="signal">⚡ Trigger Sky Flash</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas1" data-mode="scene1"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Key Visuals</h3>
+        <div class="block">
+          <div style="font-weight:700;margin-bottom:6px;">Floating drone path</div>
+          <canvas id="droneMiniCanvas"
+                  style="width:100%;height:120px;border-radius:8px;
+                         background:linear-gradient(90deg,#0b0e14,#061426);
+                         display:block;"></canvas>
+          <small style="color:var(--muted);font-size:12px;">
+            Live drone orbit — reacts to audio beat.
+          </small>
+        </div>
+        <div class="block">
+          <div style="font-weight:700">Interactive Cue</div>
+          <div class="text-roll">Scroll → ambient sounds rise → bass hit triggers sky flash.
+Use "Trigger Sky Flash" to emulate the cue.</div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 2 — THE PULL-OVER ────────────────────────────────── -->
+    <section id="scene2" class="scene" data-scene="scene2"
+             aria-labelledby="title-scene2">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene2">THE PULL-OVER</h1>
+            <div class="scene-name">Snare + Hook • Sirens &amp; strobe</div>
+          </div>
+          <div class="cta">
+            <button class="btn" data-play-scene="scene2"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+            <!-- Label matches initial strobeOn=false -->
+            <button class="btn" id="strobeToggle">Strobe: OFF</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas2" data-mode="scene2"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Sections</h3>
+        <div class="block">
+          1. UFO Squad Cars Descend — hover cards simulate 3D models.<br>
+          2. Freestyle Faceoff — animated loop of DOC 911.<br>
+          3. Comedy Moment — Alien cop eating donut in zero G.
+        </div>
+        <div class="block">
+          <div style="font-weight:700">Strobe Lighting</div>
+          <p class="strobe-warn">⚠ Contains flashing lights. Use with caution.</p>
+          Toggle strobe on/off above. Adjust intensity:
+          <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+            <input id="strobeIntensity" type="range"
+                   min="0" max="1" step="0.05" value="0.6"
+                   aria-label="Strobe intensity">
+            <span id="strobeIntensityLabel"
+                  style="font-size:12px;color:var(--neon);min-width:32px;">60%</span>
+          </div>
+        </div>
+        <div class="block">
+          <div style="font-weight:700;margin-bottom:6px;">Siren preview</div>
+          <canvas id="sirenMiniCanvas"
+                  style="width:100%;height:80px;border-radius:8px;
+                         background:#060a10;display:block;"></canvas>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 3 — THE INTERROGATION CHAMBER ────────────────────── -->
+    <section id="scene3" class="scene" data-scene="scene3"
+             aria-labelledby="title-scene3">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene3">THE INTERROGATION CHAMBER</h1>
+            <div class="scene-name">360° orbit • Gavel thump</div>
+          </div>
+          <div class="cta">
+            <button class="btn" data-play-scene="scene3"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+            <!-- Label matches initial orbitEnabled=true -->
+            <button class="btn" id="orbitToggle">Orbit: ON</button>
+            <button class="btn alt" id="gavelBtn">🔨 Gavel Thump</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas3" data-mode="scene3"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Core Features</h3>
+        <div class="block">
+          • Interactive courtroom orbit — toggle with button above.<br>
+          • Cuffs melt as you progress (scroll-synced).
+        </div>
+        <div class="block">
+          <div style="font-weight:700">Comedic Inserts</div>
+          Frankie mowing imaginary grass • Tim labeling cables:
+          "gravity", "oxygen", "drama".
+        </div>
+        <div class="block">
+          <div style="font-weight:700;margin-bottom:6px;">Orbit preview</div>
+          <canvas id="orbitMiniCanvas"
+                  style="width:100%;height:100px;border-radius:8px;
+                         background:#060a10;display:block;"></canvas>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 4 — THE COSMIC REBELLION ─────────────────────────── -->
+    <section id="scene4" class="scene" data-scene="scene4"
+             aria-labelledby="title-scene4">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene4">THE COSMIC REBELLION</h1>
+            <div class="scene-name">Bass shocks • Asteroids in lyric-shaped paths</div>
+          </div>
+          <div class="cta">
+            <button class="btn" data-play-scene="scene4"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+            <!-- Label matches initial lyricsOn=true -->
+            <button class="btn" id="lyricToggle">Lyrics: ON</button>
+            <button class="btn alt" id="bassRipple">💥 Bass Ripple</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas4" data-mode="scene4"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Interactive Blocks</h3>
+        <div class="block">
+          • Electric guitar rakes morph on hover.<br>
+          • Bass wave simulator: tap "Bass Ripple" to ripple debris.
+        </div>
+        <div class="block">
+          <div style="font-weight:700">Symbolism</div>
+          "Sound over system. Rhythm over rule."
+        </div>
+        <div class="block">
+          <div style="font-weight:700;margin-bottom:6px;">Debris field preview</div>
+          <canvas id="debrisMiniCanvas"
+                  style="width:100%;height:100px;border-radius:8px;
+                         background:#060a10;display:block;"></canvas>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 5 — THE ASCENSION ─────────────────────────────────── -->
+    <section id="scene5" class="scene" data-scene="scene5"
+             aria-labelledby="title-scene5" tabindex="-1">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene5">THE ASCENSION</h1>
+            <div class="scene-name">Holographic clones • IM AI moment</div>
+          </div>
+          <div class="cta">
+            <button class="btn" data-play-scene="scene5"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+            <button class="btn alt" id="finalFlash">✨ Final Moment</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas5" data-mode="scene5"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Main Elements</h3>
+        <div class="block">
+          Holographic DOC 911 clones that rap on scroll —
+          languages: Spanish, Japanese, Binary, Sign, Morse.
+        </div>
+        <div class="block">
+          Final Moment: Face dissolves → "IM AI" appears with glitch → fade to black.
+        </div>
+        <div class="block">
+          <div style="font-weight:700;margin-bottom:6px;">Clone grid preview</div>
+          <canvas id="cloneMiniCanvas"
+                  style="width:100%;height:100px;border-radius:8px;
+                         background:#060a10;display:block;"></canvas>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 6 — CREDITS / AFTER-GAG ─────────────────────────── -->
+    <section id="scene6" class="scene" data-scene="scene6"
+             aria-labelledby="title-scene6">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-scene6">CREDITS / AFTER-GAG</h1>
+            <div class="scene-name">Credits roll • Easter eggs</div>
+          </div>
+          <div class="cta">
+            <button class="btn" id="creditsRoll">▶ Roll Credits</button>
+            <button class="btn" id="huntEggs">🛸 Hunt Hidden Track</button>
+            <button class="btn" data-play-scene="scene6"
+                    data-label-default="▶ Play Scene Audio">▶ Play Scene Audio</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvas6" data-mode="scene6"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Credits</h3>
+        <!-- id="creditsTextRoll" so creditsRoll handler can target it reliably -->
+        <div class="text-roll block" id="creditsTextRoll">DOC 911 — Main Artist
+DJ Whitebread — Beats &amp; Production
+Frankie — Comedic Gags
+Tim — Rigging &amp; FX
+Visual FX Artists — Cosmic Team
+Sound Design — Off-Planet Audio Lab
+Director — IM AI Productions
+Executive Producer — The Universe
+
+Bonus: Unlock Hidden Track by clicking
+all little alien icons across scenes 👽</div>
+      </aside>
+    </section>
+
+    <!-- ABOUT — MEET THE CREW ──────────────────────────────────── -->
+    <section id="about" class="scene" data-scene="about"
+             aria-labelledby="title-about" tabindex="-1">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-about">MEET THE CREW</h1>
+            <div class="scene-name">Bios • Timeline • Lore</div>
+          </div>
+          <div class="cta">
+            <button class="btn" id="downloadHtml">⬇ Download Experience (HTML)</button>
+            <button class="btn" id="downloadShot">⬇ Download Shot Chart (TXT)</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvasAbout" data-mode="about"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>About &amp; Bios</h3>
+        <div class="block"><strong>DOC 911</strong><br>Interplanetary cart-rider turned rhythm prophet.</div>
+        <div class="block"><strong>DJ Whitebread</strong><br>Architect of low-frequency judicial percussion.</div>
+      </aside>
+    </section>
+
+    <!-- SHOP — MERCH DROP ──────────────────────────────────────── -->
+    <section id="shop" class="scene" data-scene="shop"
+             aria-labelledby="title-shop">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-shop">MERCH DROP</h1>
+            <div class="scene-name">Holographic Hoodies • Snapbacks • Frankie Edition</div>
+          </div>
+          <div class="cta">
+            <button class="btn">Open Shop (placeholder)</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvasShop" data-mode="shop"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Featured</h3>
+        <div class="block">IM AI holographic hoodie (visual demo only).</div>
+      </aside>
+    </section>
+
+    <!-- BEHIND THE BEAT ────────────────────────────────────────── -->
+    <section id="behind" class="scene" data-scene="behind"
+             aria-labelledby="title-behind">
+      <div class="stage">
+        <div class="title-card">
+          <div>
+            <h1 id="title-behind">BEHIND THE BEAT</h1>
+            <div class="scene-name">Storyboard • Tech breakdown • Cue maps</div>
+          </div>
+          <div class="cta">
+            <button class="btn" id="openShotChart">Open Shot Chart</button>
+          </div>
+        </div>
+        <canvas class="stage-canvas" id="canvasBehind" data-mode="behind"></canvas>
+      </div>
+      <aside class="panel">
+        <h3>Shot Chart + Cue Map</h3>
+        <div class="block">
+          <div class="text-roll">Downloadable TXT shot chart + cue map available via
+the button above. For full production PDFs, use the
+production pipeline (see docs).</div>
+        </div>
+      </aside>
+    </section>
+
+  </main><!-- /.view -->
+
+  <!-- ════════════════════════════════════════════════════════════════
+       FOOTER
+       ════════════════════════════════════════════════════════════════ -->
+  <footer role="contentinfo">
+    <div class="footer-inner">
+      <div class="brand">
+        <div class="mark">IM</div>
+        <div style="display:flex;flex-direction:column;">
+          <div style="font-weight:800">IM AI • Cinematic Experience</div>
+          <div class="copyright">
+            © <span id="copyrightYear">2025</span> IM AI Productions — All rights reserved.
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <button class="btn" id="openDocs">User Docs</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ── POPUP: Shot Chart / Trailer / Easter Egg ── -->
+  <div class="popup" id="popupShot"
+       role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="display:flex;justify-content:space-between;
+                align-items:center;margin-bottom:8px;">
+      <!-- FIX: id="popupTitle" allows JS to set title dynamically per opener -->
+      <div id="popupTitle" style="font-weight:800">Shot Chart • Cue Map (Preview)</div>
+      <button class="btn" id="closePopup">Close</button>
+    </div>
+    <div class="text-roll" id="popupContent" style="white-space:pre-wrap;"></div>
+  </div>
+
+  <!-- ── POPUP: User Docs ── -->
+  <div class="popup" id="userDocs"
+       role="dialog" aria-modal="true" aria-hidden="true"
+       style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;
+                align-items:center;margin-bottom:8px;">
+      <div style="font-weight:900;font-size:16px;color:var(--neon-2)">
+        User Documentation
+      </div>
+      <button class="btn" id="closeDocs">Close</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="block"><strong>How to Use</strong>
+        <ol>
+          <li>Click "Enter the Experience" or any "Play Scene Audio" to enable audio + visuals.</li>
+          <li>Use the holographic orb (right) or keyboard shortcuts to jump scenes.</li>
+          <li>Click interactive controls in right panels to trigger FX.</li>
+        </ol>
+      </div>
+      <div class="block"><strong>Shortcuts</strong>
+        <ul>
+          <li><kbd>H</kbd> — Go Home</li>
+          <li><kbd>1</kbd>–<kbd>6</kbd> — Jump to Scene 1–6</li>
+          <li><kbd>D</kbd> — Download HTML package</li>
+        </ul>
+      </div>
+      <div class="block" style="grid-column:1/3;">
+        <strong>Tech Notes</strong>
+        <p style="margin:0">All audio is generated via WebAudio (oscillators + noise buffers).
+        Visuals use Canvas 2D + analyser frequency data for beat sync.
+        No external assets required — everything is procedural.</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     JAVASCRIPT ENGINE
+     ══════════════════════════════════════════════════════════════════════════ -->
+<script>
+/* ════════════════════════════════════════════════════════════════════════════
+   §A  UTILITY — date/time display, copyright year
+   ════════════════════════════════════════════════════════════════════════════ */
+const audioStatusEl   = document.getElementById('audioStatus');
+const datetimeDisplay = document.getElementById('datetimeDisplay');
+const copyrightYear   = document.getElementById('copyrightYear');
+
+copyrightYear.textContent = new Date().getFullYear();
+
+/** Updates the header clock every second. */
+function updateDateTime() {
+  datetimeDisplay.textContent = new Date().toLocaleString();
+}
+updateDateTime();
+setInterval(updateDateTime, 1000);
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §B  HASH NAVIGATION — smooth-scroll to the section matching location.hash
+   ════════════════════════════════════════════════════════════════════════════ */
+function showSceneByHash() {
+  const hash = location.hash || '#home';
+  const el   = document.querySelector(hash);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    markRadialActive(hash);
+    closeRadialMenu();
+  }
+}
+window.addEventListener('load', showSceneByHash);
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §C  WEBAUDIO ENGINE
+       Single AudioContext; analyser shared by all scenes.
+   ════════════════════════════════════════════════════════════════════════════ */
+let audioCtx    = null;
+let masterGain  = null;
+let analyser    = null;
+let globalPlaying = false;  /* FIX-10: reset to false when audio stops */
+
+/** Lazily creates the AudioContext on first user gesture (browser policy). */
+function initAudioOnGesture() {
+  if (audioCtx) return;
+  audioCtx   = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.9;
+  masterGain.connect(audioCtx.destination);
+  analyser   = audioCtx.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.connect(masterGain);
+  audioStatusEl.textContent = 'Audio: ready (click Play)';
+}
+
+/* ── Primitive sound generators ── */
+
+/** Short sine-ramp kick drum. FIX-3: safe default time via optional chaining. */
+function playKick(time = audioCtx?.currentTime ?? 0, freq = 60, gain = 1.0) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(freq, time);
+  o.frequency.exponentialRampToValueAtTime(30, time + 0.12);
+  g.gain.setValueAtTime(gain, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
+  o.connect(g); g.connect(analyser); g.connect(masterGain);
+  o.start(time); o.stop(time + 0.3);
+}
+
+/** Noise-burst snare. */
+function playSnare(time = audioCtx?.currentTime ?? 0, gainVal = 0.8) {
+  const bufSz = audioCtx.sampleRate * 0.2;
+  const buf   = audioCtx.createBuffer(1, bufSz, audioCtx.sampleRate);
+  const d     = buf.getChannelData(0);
+  for (let i = 0; i < bufSz; i++)
+    d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSz, 2);
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(gainVal, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+  noise.connect(g); g.connect(analyser); g.connect(masterGain);
+  noise.start(time); noise.stop(time + 0.18);
+}
+
+/** High-frequency hat click. */
+function playHat(time = audioCtx?.currentTime ?? 0, gainVal = 0.25) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'triangle'; o.frequency.value = 6000;
+  g.gain.setValueAtTime(gainVal, time);
+  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+  o.connect(g); g.connect(analyser); g.connect(masterGain);
+  o.start(time); o.stop(time + 0.05);
+}
+
+/** Deep low-frequency gavel thump (Scene 3). */
+function playGavel(time = audioCtx?.currentTime ?? 0) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(80, time);
+  o.frequency.exponentialRampToValueAtTime(20, time + 0.3);
+  g.gain.setValueAtTime(1.4, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.4);
+  o.connect(g); g.connect(analyser); g.connect(masterGain);
+  o.start(time); o.stop(time + 0.45);
+}
+
+/** Continuous sub-bass drone — used as the base layer for every scene. */
+function startBassDrone() {
+  if (!audioCtx) return null;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.value = 36; g.gain.value = 0.01;
+  o.connect(g); g.connect(analyser); g.connect(masterGain);
+  o.start();
+  return { o, g };
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §D  SCENE AUDIO SCHEDULERS
+       Each scene returns a stop() function that clears its interval + drone.
+   ════════════════════════════════════════════════════════════════════════════ */
+const scenePlayers = {};  /* Map of running scene → stop function */
+
+function createSceneScheduler(sceneId) {
+  let intervalId = null;
+  let drone      = null;
+
+  switch (sceneId) {
+    /* Scene 1 — slow heartbeat */
+    case 'scene1':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        const t = audioCtx.currentTime;
+        playKick(t, 50, 1.0);
+        setTimeout(() => playKick(audioCtx.currentTime, 55, 0.8),  600);
+        setTimeout(() => playSnare(audioCtx.currentTime, 0.42),    1100);
+      }, 1600);
+      break;
+
+    /* Scene 2 — snare/hook groove */
+    case 'scene2':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        const t = audioCtx.currentTime;
+        playKick(t, 60, 0.9);
+        setTimeout(() => playSnare(audioCtx.currentTime, 0.9),  300);
+        setTimeout(() => playHat(audioCtx.currentTime, 0.22),   450);
+        setTimeout(() => playHat(audioCtx.currentTime, 0.20),   650);
+      }, 1000);
+      break;
+
+    /* Scene 3 — gavel court rhythm */
+    case 'scene3':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        const t = audioCtx.currentTime;
+        playGavel(t);
+        setTimeout(() => playHat(audioCtx.currentTime, 0.18),   650);
+        setTimeout(() => playSnare(audioCtx.currentTime, 0.45), 900);
+      }, 1800);
+      break;
+
+    /* Scene 4 — heavy bass shocks */
+    case 'scene4':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        const t = audioCtx.currentTime;
+        playKick(t, 48, 1.3);
+        setTimeout(() => playKick(audioCtx.currentTime, 55, 1.0),  280);
+        setTimeout(() => playSnare(audioCtx.currentTime, 0.80),    520);
+        for (let i = 0; i < 3; i++)
+          setTimeout(() => playHat(audioCtx.currentTime, 0.20), 220 + i * 80);
+      }, 1200);
+      break;
+
+    /* Scene 5 — ascension swell */
+    case 'scene5':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        const t = audioCtx.currentTime;
+        playKick(t, 44, 1.2);
+        setTimeout(() => playHat(audioCtx.currentTime, 0.18),   400);
+        setTimeout(() => playSnare(audioCtx.currentTime, 0.50), 700);
+      }, 2000);
+      break;
+
+    /* Scene 6 — outro groove */
+    case 'scene6':
+      drone = startBassDrone();
+      intervalId = setInterval(() => {
+        playKick(audioCtx.currentTime, 60, 0.6);
+        setTimeout(() => playHat(audioCtx.currentTime, 0.12), 360);
+      }, 1500);
+      break;
+
+    /* Generic / about / shop / behind */
+    default:
+      drone = startBassDrone();
+      intervalId = setInterval(() => {}, 1000);
+  }
+
+  /* Returns a cleanup function */
+  return function stop() {
+    if (intervalId) clearInterval(intervalId);
+    if (drone?.o) { try { drone.o.stop(); } catch (_) {} }
+  };
+}
+
+/** Stops all running scene schedulers, starts the requested one. */
+function playScene(sceneId) {
+  if (!audioCtx) initAudioOnGesture();
+  /* Stop every currently-running scene */
+  Object.keys(scenePlayers).forEach(k => {
+    if (typeof scenePlayers[k] === 'function') scenePlayers[k]();
+    delete scenePlayers[k];
+  });
+  scenePlayers[sceneId] = createSceneScheduler(sceneId);
+  audioStatusEl.textContent = 'Audio: playing — ' + sceneId;
+  globalPlaying = true;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §E  BUTTON HANDLERS — scene controls
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── "Play Scene Audio" buttons (all scenes) ── */
+document.querySelectorAll('[data-play-scene]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const id = btn.getAttribute('data-play-scene');
+    if (!audioCtx) initAudioOnGesture();
+    try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+    playScene(id);
+    /* Visual feedback: mark this button active, reset others */
+    document.querySelectorAll('[data-play-scene]').forEach(b => {
+      b.textContent = b.getAttribute('data-label-default') || '▶ Play Scene Audio';
+      b.classList.remove('active-scene');
+      b.style.color = '';
+    });
+    btn.textContent = '▶ Playing…';
+    btn.style.color = 'var(--neon)';
+    btn.classList.add('active-scene');
+  });
+});
+
+/* ── Home: Enter the Experience ── */
+document.getElementById('enterBtn').addEventListener('click', async () => {
+  initAudioOnGesture();
+  try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+  playScene('scene1');
+  const btn = document.getElementById('enterBtn');
+  btn.textContent = '✓ Experience Active';
+  btn.style.color = 'var(--neon)';
+  location.hash = '#scene1';
+});
+
+/* ── Home: Behind the Beat ── */
+document.getElementById('behindBtn').addEventListener('click', () => {
+  location.hash = '#behind';
+});
+
+/* ── Home: Watch the Trailer ── */
+document.getElementById('trailerBtn').addEventListener('click', () => {
+  initAudioOnGesture();
+  document.getElementById('popupTitle').textContent = 'Watch the Trailer';
+  document.getElementById('popupContent').textContent =
+    'The trailer is a procedural loop running live in the Launch Deck canvas\n' +
+    '— powered by WebAudio + Canvas 2D.\n\n' +
+    'Click "Enter the Experience" to activate audio and start the full journey.\n\n' +
+    'Controls:\n' +
+    '  • Enter the Experience  — starts audio + navigates to Scene 1\n' +
+    '  • Behind the Beat       — jumps to storyboard & cue map\n' +
+    '  • Radial orb (right)    — jump to any scene directly\n' +
+    '  • Keys 1–6              — jump to scenes; H = Home; D = Download';
+  openPopup();
+});
+
+/* ── Scene 1: Sky Flash button ── */
+document.querySelectorAll('[data-snap="signal"]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    if (!audioCtx) initAudioOnGesture();
+    try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+    playKick(audioCtx.currentTime, 80, 1.8);
+    triggerVisualFlash('#canvas1');
+    btn.style.background = 'rgba(255,255,255,0.18)';
+    setTimeout(() => { btn.style.background = ''; }, 180);
+  });
+});
+
+/* ── Scene 2: Strobe toggle + intensity slider ── */
+let strobeOn = false;
+document.getElementById('strobeToggle').addEventListener('click', () => {
+  strobeOn = !strobeOn;
+  const btn = document.getElementById('strobeToggle');
+  btn.textContent = strobeOn ? 'Strobe: ON' : 'Strobe: OFF';
+  btn.style.color  = strobeOn ? 'var(--accent)' : '';
+});
+document.getElementById('strobeIntensity').addEventListener('input', function () {
+  document.getElementById('strobeIntensityLabel').textContent =
+    Math.round(this.value * 100) + '%';
+});
+
+/* ── Scene 3: Orbit toggle + Gavel thump ── */
+let orbitEnabled = true;
+document.getElementById('orbitToggle').addEventListener('click', () => {
+  orbitEnabled = !orbitEnabled;
+  const btn = document.getElementById('orbitToggle');
+  btn.textContent = orbitEnabled ? 'Orbit: ON' : 'Orbit: OFF';
+  btn.style.color  = orbitEnabled ? 'var(--neon)' : 'var(--muted)';
+});
+document.getElementById('gavelBtn').addEventListener('click', async () => {
+  if (!audioCtx) initAudioOnGesture();
+  try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+  playGavel(audioCtx.currentTime);
+  triggerVisualFlash('#canvas3');
+  const btn = document.getElementById('gavelBtn');
+  btn.style.background = 'rgba(110,255,255,0.15)';
+  setTimeout(() => { btn.style.background = ''; }, 200);
+});
+
+/* ── Scene 4: Lyrics toggle + Bass Ripple ── */
+let lyricsOn = true;
+document.getElementById('lyricToggle').addEventListener('click', () => {
+  lyricsOn = !lyricsOn;
+  const btn = document.getElementById('lyricToggle');
+  btn.textContent = lyricsOn ? 'Lyrics: ON' : 'Lyrics: OFF';
+  btn.style.color  = lyricsOn ? 'var(--neon)' : 'var(--muted)';
+});
+
+let bassRippleActive = false;
+document.getElementById('bassRipple').addEventListener('click', async () => {
+  if (!audioCtx) initAudioOnGesture();
+  try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+  const t = audioCtx.currentTime;
+  playKick(t, 48, 1.5);
+  setTimeout(() => playKick(audioCtx.currentTime, 55, 1.2),  120);
+  setTimeout(() => playKick(audioCtx.currentTime, 62, 0.9),  240);
+  setTimeout(() => playSnare(audioCtx.currentTime, 1.0),     360);
+  bassRippleActive = true;
+  setTimeout(() => { bassRippleActive = false; }, 600);
+  const btn = document.getElementById('bassRipple');
+  btn.style.background = 'rgba(255,61,203,0.2)';
+  setTimeout(() => { btn.style.background = ''; }, 300);
+});
+
+/* ── Scene 5: Final Flash / IM AI moment ── */
+document.getElementById('finalFlash').addEventListener('click', async () => {
+  if (!audioCtx) initAudioOnGesture();
+  try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch (_) {}
+  const t = audioCtx.currentTime;
+  playKick(t, 36, 2.2);
+  setTimeout(() => playSnare(audioCtx.currentTime, 1.2), 240);
+  triggerIMAI();
+  const btn = document.getElementById('finalFlash');
+  btn.textContent = '✨ Ascending…'; btn.style.color = 'var(--neon)';
+  setTimeout(() => { btn.textContent = '✨ Final Moment'; btn.style.color = ''; }, 2000);
+});
+
+/* ── Scene 6: Credits Roll ── */
+/* FIX-11: guard against overlapping timers with a timeout id */
+let creditsRollTimeoutId = null;
+document.getElementById('creditsRoll').addEventListener('click', () => {
+  const el = document.getElementById('creditsTextRoll');
+  if (!el) return;
+
+  /* Scroll the panel text block */
+  el.scrollTop = 0;
+  const scrollId = setInterval(() => {
+    el.scrollTop += 1.5;
+    if (el.scrollTop >= el.scrollHeight - el.clientHeight) clearInterval(scrollId);
+  }, 40);
+
+  /* Trigger canvas credits animation; clear any previous timer */
+  clearTimeout(creditsRollTimeoutId);
+  creditsRolling  = true;
+  creditsScrollY  = 0;
+  creditsRollTimeoutId = setTimeout(() => { creditsRolling = false; }, 8000);
+});
+
+/* ── Scene 6: Hunt Easter Eggs ── */
+document.getElementById('huntEggs').addEventListener('click', () => {
+  document.getElementById('popupTitle').textContent = '🛸 Easter Egg Hunt — Hidden Track';
+  document.getElementById('popupContent').textContent =
+    'Easter Egg Hunt — Hidden Track\n\n' +
+    'Look for tiny alien icons near the glyphs across scenes.\n' +
+    'Click all of them to unlock the hidden track.\n\n' +
+    'Hint: Check the edges of each scene canvas — aliens hide in the margins.';
+  openPopup();
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §F  CANVAS ENGINE — main stage canvases + shared utilities
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/** Returns the latest frequency-domain byte array from the analyser.
+    Falls back to a zero-filled buffer when audio hasn't started yet. */
+let freqData = null;
+function ensureAnalyserData() {
+  if (!analyser) return new Uint8Array(1024);
+  const sz = analyser.frequencyBinCount;
+  if (!freqData || freqData.length !== sz) freqData = new Uint8Array(sz);
+  analyser.getByteFrequencyData(freqData);
+  return freqData;
+}
+
+/** One-shot white-flash + fade-to-dark on a target canvas.
+    Uses the canvas's existing dimensions — no size reassignment (FIX-6). */
+function triggerVisualFlash(selector) {
+  const c = document.querySelector(selector);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const { width: w, height: h } = c;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillRect(0, 0, w, h);
+  setTimeout(() => {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, w, h);
+  }, 90);
+}
+
+/** Holographic "IM AI" glitch sequence on canvas5.
+    FIX-6: no c.width/c.height reassignment.
+    FIX-7: restores textAlign + textBaseline + globalCompositeOperation after. */
+function triggerIMAI() {
+  const c = document.querySelector('#canvas5');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const { width: w, height: h } = c;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0ff';
+  ctx.font      = `${Math.min(w, h) / 6}px monospace`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillText('IM AI', w / 2, h / 2);
+
+  let t = 0;
+  const interval = setInterval(() => {
+    const r = 50  + (t % 3) * 60;
+    const g = 200 - (t % 2) * 90;
+    const a = 0.6 - (t % 5) * 0.08;
+    ctx.fillStyle = `rgba(255,${r},${g},${a})`;
+    ctx.fillText(
+      'IM AI',
+      w / 2 + (Math.random() - 0.5) * 40,
+      h / 2 + (Math.random() - 0.5) * 8
+    );
+    t++;
+    if (t > 12) {
+      clearInterval(interval);
+      setTimeout(() => {
+        ctx.clearRect(0, 0, w, h);
+        /* FIX-7: fully restore ctx state */
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.textAlign    = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }, 900);
+    }
+  }, 60);
+}
+
+/* Scene 6 canvas animation state */
+let creditsRolling = false;
+let creditsScrollY = 0;
+const CREDITS_LINES = [
+  'IM AI — COSMIC EXPERIENCE', '',
+  'DOC 911 — Main Artist',
+  'DJ Whitebread — Beats & Production',
+  'Frankie — Comedic Gags',
+  'Tim — Rigging & FX',
+  'Visual FX Artists — Cosmic Team',
+  'Sound Design — Off-Planet Audio Lab',
+  'Director — IM AI Productions',
+  'Executive Producer — The Universe', '',
+  '— The First Genre Invented Off-Planet —', '',
+  '👽  Find all aliens to unlock the hidden track  👽',
+];
+
+/* ── Main canvas animation loop (one per stage-canvas) ── */
+function animateCanvas(canvasEl, mode) {
+  const ctx = canvasEl.getContext('2d');
+  const DPR = devicePixelRatio || 1;
+  let w = canvasEl.width  = canvasEl.clientWidth  * DPR;
+  let h = canvasEl.height = canvasEl.clientHeight * DPR;
+
+  /* Respond to layout resize (e.g. window resize, panel reflow) */
+  const ro = new ResizeObserver(() => {
+    w = canvasEl.width  = canvasEl.clientWidth  * DPR;
+    h = canvasEl.height = canvasEl.clientHeight * DPR;
+  });
+  ro.observe(canvasEl);
+
+  let angle   = 0;            /* used by scene3 orbit */
+  let lastTime = performance.now();
+
+  /* Particle colors for debris field (scene4) */
+  const debrisColors = [
+    'rgba(0,255,156,',
+    'rgba(110,255,255,',
+    'rgba(255,61,203,',
+    'rgba(255,220,80,',
+  ];
+
+  function loop(now) {
+    const dt     = (now - lastTime) / 1000; lastTime = now;
+    const data   = ensureAnalyserData();
+    /* Normalised RMS volume 0–1 */
+    const volume = data
+      ? (data.reduce((a, b) => a + b, 0) / data.length) / 255
+      : 0.02;
+
+    /* Motion blur trail — partially transparent fill each frame */
+    ctx.fillStyle = 'rgba(2,4,10,0.14)';
+    ctx.fillRect(0, 0, w, h);
+
+    /* ── HOME ─────────────────────────────────────────────────────── */
+    if (mode === 'home') {
+      const cx = w / 2, cy = h / 2;
+      const radius = Math.min(w, h) / 3 + Math.sin(now / 600) * 20 + volume * 120;
+
+      /* Radial glow */
+      const grd = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.3);
+      grd.addColorStop(0,   'rgba(0,255,156,0.08)');
+      grd.addColorStop(0.5, 'rgba(110,255,255,0.03)');
+      grd.addColorStop(1,   'rgba(0,0,0,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill();
+
+      /* Orbiting ring of dots */
+      ctx.strokeStyle = `rgba(0,255,156,${0.06 + volume * 0.32})`;
+      ctx.lineWidth   = 1.6 * DPR;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = radius * 0.65 + Math.sin(now / 300 + i) * 20;
+        const a = (i / 8) * Math.PI * 2 + now / 5000;
+        ctx.arc(
+          cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+          14 + Math.sin(now / 300 + i) * 6, 0, Math.PI * 2
+        );
+      }
+      ctx.stroke();
+
+      /* IM AI label + subtitle — reset alignment after drawing */
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = `rgba(0,255,156,${0.12 + volume * 0.6})`;
+      ctx.font      = `bold ${Math.min(w,h) / 10}px "Segoe UI",Roboto,monospace`;
+      ctx.fillText('IM AI', cx, cy + Math.min(w, h) / 5);
+      ctx.font      = `${Math.min(w,h) / 22}px "Segoe UI",Roboto,monospace`;
+      ctx.fillStyle = `rgba(110,255,255,${0.06 + volume * 0.3})`;
+      ctx.fillText('The First Genre Invented Off-Planet', cx,
+                   cy + Math.min(w, h) / 5 + Math.min(w, h) / 14);
+      ctx.textAlign    = 'left';
+      ctx.textBaseline = 'alphabetic';
+
+    /* ── SCENE 1 — Calm Before the Signal ───────────────────────── */
+    } else if (mode === 'scene1') {
+      const cx    = w / 2;
+      const pulse = Math.sin(now / 800) * 0.5 + 0.5;
+      const beat  = volume > 0.08 ? volume : pulse * 0.04;
+
+      /* Ground glow ellipse */
+      ctx.fillStyle = `rgba(0,255,156,${0.03 + beat * 0.18})`;
+      ctx.beginPath();
+      ctx.ellipse(cx, h * 0.72, w * 0.45, h * 0.06 + beat * 60, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      /* Rotating drone orbit ring + dot */
+      ctx.save(); ctx.translate(cx, h * 0.38); ctx.rotate(now / 4000);
+      ctx.strokeStyle = `rgba(110,255,255,${0.06 + beat * 0.28})`;
+      ctx.lineWidth   = 1.5 * DPR;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.28, h * 0.09, 0, 0, Math.PI * 2); ctx.stroke();
+      const da = now / 4000;
+      ctx.fillStyle = `rgba(0,255,156,${0.5 + beat * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(da) * w * 0.28, Math.sin(da) * h * 0.09, 4 * DPR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      /* Sky flash on strong beat */
+      if (volume > 0.12) {
+        ctx.fillStyle = `rgba(255,255,255,${(volume - 0.12) * 0.5})`;
+        ctx.fillRect(0, 0, w, h * 0.22);
+      }
+
+      /* Floating ambient particles */
+      ctx.fillStyle = `rgba(255,255,255,${0.002 + volume * 0.02})`;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(
+          (Math.sin(now / 1000 + i) * 0.5 + 0.5) * w,
+          (Math.cos(now / 1300 + i) * 0.5 + 0.5) * h,
+          1.5 * DPR, 1.5 * DPR
+        );
+      }
+
+    /* ── SCENE 2 — The Pull-Over ─────────────────────────────────── */
+    } else if (mode === 'scene2') {
+      /* Floating particles */
+      ctx.fillStyle = `rgba(255,255,255,${0.002 + volume * 0.02})`;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(
+          (Math.sin(now / 1000 + i) * 0.5 + 0.5) * w,
+          (Math.cos(now / 1300 + i) * 0.5 + 0.5) * h,
+          1.5 * DPR, 1.5 * DPR
+        );
+      }
+
+      /* Strobe — gated on strobeOn flag; reads slider intensity */
+      if (strobeOn) {
+        const rawIntensity = parseFloat(
+          document.getElementById('strobeIntensity').value
+        ) || 0.6;
+        const intensity = volume > 0.01
+          ? volume * rawIntensity
+          : rawIntensity * 0.3;
+        const cx = w / 2, cy = h / 2;
+        ctx.fillStyle = `rgba(255,0,80,${0.02 + intensity * 0.9})`;
+        ctx.fillRect(0, 0, w * 0.14, h);
+        ctx.fillStyle = `rgba(0,160,255,${0.02 + intensity * 0.9})`;
+        ctx.fillRect(w * 0.86, 0, w * 0.14, h);
+        /* Center siren glow */
+        const sg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.4);
+        sg.addColorStop(0,   `rgba(255,0,80,${intensity * 0.12})`);
+        sg.addColorStop(0.5, `rgba(0,160,255,${intensity * 0.08})`);
+        sg.addColorStop(1,   'rgba(0,0,0,0)');
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+      }
+
+      /* UFO descent dots */
+      for (let i = 0; i < 5; i++) {
+        const ux = (0.15 + i * 0.17) * w;
+        const uy = h * 0.2 + Math.sin(now / 800 + i) * h * 0.06;
+        ctx.fillStyle = `rgba(110,255,255,${0.08 + volume * 0.3})`;
+        ctx.beginPath();
+        ctx.arc(ux, uy, 8 * DPR + volume * 20, 0, Math.PI * 2); ctx.fill();
+      }
+
+    /* ── SCENE 3 — Interrogation Chamber ────────────────────────── */
+    } else if (mode === 'scene3') {
+      const cx = w / 2, cy = h / 2;
+
+      /* Ambient particles */
+      ctx.fillStyle = `rgba(255,255,255,${0.002 + volume * 0.02})`;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(
+          (Math.sin(now / 1000 + i) * 0.5 + 0.5) * w,
+          (Math.cos(now / 1300 + i) * 0.5 + 0.5) * h,
+          1.5 * DPR, 1.5 * DPR
+        );
+      }
+
+      /* Rotating orbit ellipse — speed doubles when orbit is active */
+      angle += dt * (0.35 + (orbitEnabled ? 1.2 : 0));
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle * 0.45);
+      /* Outer ring */
+      ctx.strokeStyle = `rgba(110,255,255,${0.22 + volume * 0.5})`;
+      ctx.lineWidth   = 2.5 * DPR;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.min(w, h) / 3, Math.min(w, h) / 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      /* Inner ring */
+      ctx.strokeStyle = `rgba(0,255,156,${0.1 + volume * 0.3})`;
+      ctx.lineWidth   = 1 * DPR;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.min(w, h) / 5, Math.min(w, h) / 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      /* Gavel-thump flash on strong beat */
+      if (volume > 0.15) {
+        ctx.fillStyle = `rgba(255,220,100,${(volume - 0.15) * 0.4})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      /* Orbit dot rides the outer ring */
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle * 0.45);
+      ctx.fillStyle = `rgba(110,255,255,${0.6 + volume * 0.4})`;
+      ctx.beginPath();
+      ctx.arc(Math.min(w, h) / 3, 0, 5 * DPR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+    /* ── SCENE 4 — Cosmic Rebellion ──────────────────────────────── */
+    } else if (mode === 'scene4') {
+      /* Color-varied debris particles that scale with canvas */
+      for (let i = 0; i < 14; i++) {
+        const t2  = now / 600 + i;
+        const x   = (Math.sin(t2 * (0.6 + i * 0.03)) * 0.5 + 0.5) * w;
+        const y   = (Math.cos(t2 * (0.9 + i * 0.02)) * 0.5 + 0.5) * h;
+        const sz  = (lyricsOn ? 8 : 4) * DPR + volume * w * 0.012;
+        const col = debrisColors[i % debrisColors.length];
+        const alpha = 0.04 + volume * 0.18 + (bassRippleActive ? 0.3 : 0);
+        ctx.fillStyle = col + alpha + ')';
+        if (lyricsOn) {
+          /* Lyric-path turbulence */
+          ctx.fillRect(
+            x + Math.sin(t2 * 2) * w * 0.02,
+            y + Math.cos(t2 * 3) * h * 0.02,
+            sz, sz
+          );
+        } else {
+          ctx.fillRect(x, y, sz * 0.5, sz * 0.5);
+        }
+      }
+      /* Bass-ripple ring */
+      if (bassRippleActive) {
+        ctx.strokeStyle = 'rgba(255,61,203,0.4)';
+        ctx.lineWidth   = 3 * DPR;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.3 + volume * 100, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+    /* ── SCENE 5 — The Ascension ─────────────────────────────────── */
+    } else if (mode === 'scene5') {
+      /* Holographic clone columns — spacing derived from canvas width */
+      const numClones = 6;
+      const colW = w / (numClones + 1);
+      for (let i = 0; i < numClones; i++) {
+        const cx2   = colW * (i + 1);
+        const alpha = Math.max(0, 0.04 + (Math.sin(now / 200 + i) * 0.3 + volume * 0.6) * 0.8);
+        ctx.fillStyle = `rgba(0,255,156,${alpha})`;
+        ctx.fillRect(cx2 - colW * 0.18, h * 0.15, colW * 0.36, h * 0.55);
+        /* Clone head dot */
+        ctx.fillStyle = `rgba(110,255,255,${0.1 + volume * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(cx2, h * 0.12, colW * 0.1 + volume * 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      /* Floor glow */
+      ctx.fillStyle = `rgba(255,${120 + volume * 80},${200 - volume * 150},${0.03 + volume * 0.12})`;
+      ctx.fillRect(0, h * 0.7, w, h * 0.3);
+
+    /* ── SCENE 6 — Credits / After-Gag ───────────────────────────── */
+    } else if (mode === 'scene6') {
+      ctx.fillStyle = 'rgba(0,15,30,0.4)'; ctx.fillRect(0, 0, w, h);
+
+      if (creditsRolling) {
+        /* Scroll credits text on canvas */
+        creditsScrollY += 0.8;
+        const lineH = Math.min(w, h) / 18;
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        CREDITS_LINES.forEach((line, i) => {
+          const y = h * 0.9 - creditsScrollY + i * lineH * 1.5;
+          if (y < -lineH || y > h + lineH) return;  /* cull off-screen lines */
+          const isTitle = i === 0;
+          ctx.font      = isTitle
+            ? `bold ${lineH * 1.2}px "Segoe UI",Roboto,monospace`
+            : `${lineH}px "Segoe UI",Roboto,monospace`;
+          ctx.fillStyle = isTitle
+            ? `rgba(0,255,156,${0.6 + volume * 0.4})`
+            : `rgba(110,255,255,${0.3 + volume * 0.3})`;
+          ctx.fillText(line, w / 2, y);
+        });
+        ctx.restore();
+      } else {
+        /* Idle hint */
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(110,255,255,0.12)';
+        ctx.font      = `${Math.min(w, h) / 20}px "Segoe UI",Roboto,monospace`;
+        ctx.fillText('▶ Press "Roll Credits" to begin', w / 2, h / 2);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      }
+
+    /* ── GENERIC (about, shop, behind) ───────────────────────────── */
+    } else {
+      ctx.fillStyle = `rgba(255,255,255,${0.002 + volume * 0.02})`;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(
+          (Math.sin(now / 1000 + i) * 0.5 + 0.5) * w,
+          (Math.cos(now / 1300 + i) * 0.5 + 0.5) * h,
+          1.5 * DPR, 1.5 * DPR
+        );
+      }
+    }
+
+    /* Global beat sparkle — random white pixels on strong beats */
+    if (volume > 0.18) {
+      ctx.fillStyle = `rgba(255,255,255,${0.02 + volume * 0.6})`;
+      for (let i = 0; i < 4; i++)
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2 * DPR, 2 * DPR);
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+/* Start animation for every stage canvas */
+document.querySelectorAll('canvas.stage-canvas').forEach(c => {
+  try { animateCanvas(c, c.dataset.mode || 'generic'); }
+  catch (e) { console.error('Canvas init error:', e); }
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §G  MINI-CANVAS ANIMATIONS (panel previews)
+       Each is an IIFE with its own loop and ResizeObserver.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/** Shared helper — returns normalised volume 0–1 from the analyser. */
+function getMiniVol(data) {
+  return data ? (data.reduce((a, b) => a + b, 0) / data.length) / 255 : 0;
+}
+
+/* ── Drone mini-canvas (Scene 1 panel) ── */
+(function () {
+  const mc = document.getElementById('droneMiniCanvas'); if (!mc) return;
+  const DPR = devicePixelRatio || 1;
+  const mctx = mc.getContext('2d');
+  function resize() { mc.width = mc.clientWidth * DPR; mc.height = mc.clientHeight * DPR; }
+  resize(); new ResizeObserver(resize).observe(mc);
+
+  function loop(now) {
+    const mw = mc.width, mh = mc.height;
+    const vol   = getMiniVol(ensureAnalyserData());
+    const pulse = Math.sin(now / 800) * 0.5 + 0.5;
+    const beat  = vol > 0.08 ? vol : pulse * 0.04;
+
+    mctx.fillStyle = 'rgba(6,20,38,0.22)'; mctx.fillRect(0, 0, mw, mh);
+
+    const cx = mw / 2, cy = mh / 2;
+    mctx.save(); mctx.translate(cx, cy); mctx.rotate(now / 4000);
+    mctx.strokeStyle = `rgba(110,255,255,${0.12 + beat * 0.5})`;
+    mctx.lineWidth   = 1.5 * DPR;
+    mctx.beginPath(); mctx.ellipse(0, 0, mw * 0.38, mh * 0.28, 0, 0, Math.PI * 2); mctx.stroke();
+    const da = now / 4000;
+    /* Dot on orbit ring */
+    mctx.fillStyle = `rgba(0,255,156,${0.6 + beat * 0.4})`;
+    mctx.beginPath();
+    mctx.arc(Math.cos(da) * mw * 0.38, Math.sin(da) * mh * 0.28, 4 * DPR, 0, Math.PI * 2);
+    mctx.fill();
+    /* Glow halo around dot */
+    mctx.fillStyle = `rgba(0,255,156,${0.08 + beat * 0.18})`;
+    mctx.beginPath();
+    mctx.arc(Math.cos(da) * mw * 0.38, Math.sin(da) * mh * 0.28, 10 * DPR, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+
+    /* Ground shadow ellipse */
+    mctx.fillStyle = `rgba(0,255,156,${0.04 + beat * 0.14})`;
+    mctx.beginPath();
+    mctx.ellipse(cx, mh * 0.82, mw * 0.35, mh * 0.07 + beat * 20, 0, 0, Math.PI * 2);
+    mctx.fill();
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── Siren mini-canvas (Scene 2 panel) ── */
+(function () {
+  const mc = document.getElementById('sirenMiniCanvas'); if (!mc) return;
+  const DPR = devicePixelRatio || 1;
+  const mctx = mc.getContext('2d');
+  function resize() { mc.width = mc.clientWidth * DPR; mc.height = mc.clientHeight * DPR; }
+  resize(); new ResizeObserver(resize).observe(mc);
+
+  function loop(now) {
+    const mw = mc.width, mh = mc.height;
+    const vol = getMiniVol(ensureAnalyserData());
+    const t   = now / 400;
+    mctx.fillStyle = 'rgba(6,10,16,0.3)'; mctx.fillRect(0, 0, mw, mh);
+
+    /* Siren color flood when strobe is on */
+    if (strobeOn) {
+      const side = Math.sin(t) > 0;
+      mctx.fillStyle = side
+        ? `rgba(255,0,80,${0.15 + vol * 0.5})`
+        : `rgba(0,160,255,${0.15 + vol * 0.5})`;
+      mctx.fillRect(0, 0, mw, mh);
+    }
+
+    /* Alternating red/blue frequency bars */
+    for (let i = 0; i < 6; i++) {
+      const x  = (i / 6) * mw;
+      const bh = mh * (0.3 + Math.sin(t + i) * 0.3 + vol * 0.4);
+      mctx.fillStyle = i % 2 === 0
+        ? 'rgba(255,0,80,0.5)'
+        : 'rgba(0,160,255,0.5)';
+      mctx.fillRect(x, mh - bh, mw / 7, bh);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── Orbit mini-canvas (Scene 3 panel) ── */
+(function () {
+  const mc = document.getElementById('orbitMiniCanvas'); if (!mc) return;
+  const DPR = devicePixelRatio || 1;
+  const mctx = mc.getContext('2d');
+  function resize() { mc.width = mc.clientWidth * DPR; mc.height = mc.clientHeight * DPR; }
+  resize(); new ResizeObserver(resize).observe(mc);
+
+  let ang = 0, lt = performance.now();
+  function loop(now) {
+    const dt2 = (now - lt) / 1000; lt = now;
+    const mw  = mc.width, mh = mc.height;
+    const vol = getMiniVol(ensureAnalyserData());
+
+    ang += dt2 * (orbitEnabled ? 1.5 : 0.2);
+    mctx.fillStyle = 'rgba(6,10,16,0.25)'; mctx.fillRect(0, 0, mw, mh);
+
+    const cx = mw / 2, cy = mh / 2;
+    mctx.save(); mctx.translate(cx, cy); mctx.rotate(ang * 0.45);
+    mctx.strokeStyle = `rgba(110,255,255,${0.25 + vol * 0.5})`;
+    mctx.lineWidth   = 1.5 * DPR;
+    mctx.beginPath();
+    mctx.ellipse(0, 0, mw * 0.38, mh * 0.3, 0, 0, Math.PI * 2); mctx.stroke();
+    mctx.fillStyle = `rgba(110,255,255,${0.7 + vol * 0.3})`;
+    mctx.beginPath(); mctx.arc(mw * 0.38, 0, 4 * DPR, 0, Math.PI * 2); mctx.fill();
+    mctx.restore();
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── Debris mini-canvas (Scene 4 panel) ── */
+(function () {
+  const mc = document.getElementById('debrisMiniCanvas'); if (!mc) return;
+  const DPR  = devicePixelRatio || 1;
+  const mctx = mc.getContext('2d');
+  function resize() { mc.width = mc.clientWidth * DPR; mc.height = mc.clientHeight * DPR; }
+  resize(); new ResizeObserver(resize).observe(mc);
+
+  const cols = ['rgba(0,255,156,','rgba(110,255,255,','rgba(255,61,203,','rgba(255,220,80,'];
+
+  function loop(now) {
+    const mw = mc.width, mh = mc.height;
+    const vol = getMiniVol(ensureAnalyserData());
+    mctx.fillStyle = 'rgba(6,10,16,0.25)'; mctx.fillRect(0, 0, mw, mh);
+    for (let i = 0; i < 10; i++) {
+      const t2 = now / 600 + i;
+      const x  = (Math.sin(t2 * (0.6 + i * 0.03)) * 0.5 + 0.5) * mw;
+      const y  = (Math.cos(t2 * (0.9 + i * 0.02)) * 0.5 + 0.5) * mh;
+      const sz = (4 + vol * 20) * DPR;
+      mctx.fillStyle = cols[i % cols.length] + (0.3 + vol * 0.5) + ')';
+      mctx.fillRect(x, y, sz, sz);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── Clone mini-canvas (Scene 5 panel) ── */
+(function () {
+  const mc = document.getElementById('cloneMiniCanvas'); if (!mc) return;
+  const DPR  = devicePixelRatio || 1;
+  const mctx = mc.getContext('2d');
+  function resize() { mc.width = mc.clientWidth * DPR; mc.height = mc.clientHeight * DPR; }
+  resize(); new ResizeObserver(resize).observe(mc);
+
+  function loop(now) {
+    const mw = mc.width, mh = mc.height;
+    const vol = getMiniVol(ensureAnalyserData());
+    mctx.fillStyle = 'rgba(6,10,16,0.25)'; mctx.fillRect(0, 0, mw, mh);
+    const n = 5, cw = mw / (n + 1);
+    for (let i = 0; i < n; i++) {
+      const cx2   = cw * (i + 1);
+      const alpha = Math.max(0, 0.1 + (Math.sin(now / 200 + i) * 0.3 + vol * 0.6) * 0.7);
+      mctx.fillStyle = `rgba(0,255,156,${alpha})`;
+      mctx.fillRect(cx2 - cw * 0.2, mh * 0.2, cw * 0.4, mh * 0.6);
+      mctx.fillStyle = `rgba(110,255,255,${0.15 + vol * 0.5})`;
+      mctx.beginPath();
+      mctx.arc(cx2, mh * 0.15, cw * 0.12 + vol * 10, 0, Math.PI * 2); mctx.fill();
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §H  DOWNLOADS
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/** Triggers browser download of this page's full HTML source. */
+function downloadHTMLPackage() {
+  /* FIX-4: real \n in template literal — no escaped newlines */
+  const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+  const blob  = new Blob([html], { type: 'text/html' });
+  const url   = URL.createObjectURL(blob);
+  const a     = document.createElement('a');
+  a.href = url; a.download = 'cosmic_experience.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Triggers browser download of the shot chart as plain text. */
+function downloadShotChartTXT() {
+  /* FIX-5: .join('\n') produces proper newlines */
+  const txt = [
+    'COSMIC EXPERIENCE — Shot Chart & Cue Map',
+    'Generated: ' + new Date().toLocaleString(), '',
+    'HOME / Launch Deck:',
+    '- Full-width teaser loop (canvas procedural)',
+    '- CTA: Enter → scene1', '',
+    'SCENE 1 — The Calm Before the Signal:',
+    '- Slow heartbeat kick pattern (0:00 onward)',
+    '- Visual: Neon cart barn fog, drone path',
+    '- Cue: Bass hit → sky flash', '',
+    'SCENE 2 — The Pull-Over:',
+    '- Snare/hook pattern; sirens in L/R channels',
+    '- Lighting: Red/Blue strobe (intensity adjustable)', '',
+    'SCENE 3 — The Interrogation Chamber:',
+    '- Gavel thump hits on slow beats; orbit camera 360°', '',
+    'SCENE 4 — The Cosmic Rebellion:',
+    '- Bass shocks & debris lyric paths; lyrics togglable', '',
+    'SCENE 5 — The Ascension:',
+    '- Holographic clones rap on scroll; final "IM AI" moment', '',
+    'SCENE 6 — Credits:',
+    '- Credits roll + Easter egg hidden track triggers', '',
+    'NOTES:',
+    '- Simplified cue map. For production PDFs, integrate DAW stems and timecodes.',
+  ].join('\n');
+
+  const blob = new Blob([txt], { type: 'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'shot_chart_and_cue_map.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+document.getElementById('downloadHtml').addEventListener('click', downloadHTMLPackage);
+document.getElementById('downloadShot').addEventListener('click', downloadShotChartTXT);
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §I  POPUP HELPERS
+   ════════════════════════════════════════════════════════════════════════════ */
+function openPopup() {
+  const p = document.getElementById('popupShot');
+  p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
+}
+function closePopupEl() {
+  const p = document.getElementById('popupShot');
+  p.classList.remove('open'); p.setAttribute('aria-hidden', 'true');
+}
+
+/* Shot chart opener sets dynamic title (FIX-E) */
+document.getElementById('openShotChart').addEventListener('click', () => {
+  document.getElementById('popupTitle').textContent = 'Shot Chart • Cue Map (Preview)';
+  document.getElementById('popupContent').textContent = [
+    '• Scene1: Drone path — slow 2-bar intro; sky flash on bass',
+    '• Scene2: Cars descend — snare-driven hook; strobe L/R',
+    '• Scene3: Court orbit — gavel thumps synchronize with camera cuts',
+    '• Scene4: Rebellion — debris carries lyric words; user taps ripple',
+    '• Scene5: Ascension — clone grid; IM AI final glitch',
+    '• Scene6: Credits — unlock hidden track by clicking all aliens',
+  ].join('\n');
+  openPopup();
+});
+
+document.getElementById('closePopup').addEventListener('click', closePopupEl);
+document.getElementById('openDocs').addEventListener('click', () => {
+  const d = document.getElementById('userDocs');
+  d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
+});
+document.getElementById('closeDocs').addEventListener('click', () => {
+  const d = document.getElementById('userDocs');
+  d.classList.remove('open'); d.setAttribute('aria-hidden', 'true');
+});
+
+/* FIX-9: Close popup on outside click — excludes all three openers */
+window.addEventListener('click', e => {
+  const p  = document.getElementById('popupShot');
+  const isOpener = e.target.matches('#openShotChart, #trailerBtn, #huntEggs');
+  if (p.classList.contains('open') && !p.contains(e.target) && !isOpener) {
+    closePopupEl();
+  }
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §J  KEYBOARD SHORTCUTS + TAB VISIBILITY
+   ════════════════════════════════════════════════════════════════════════════ */
+window.addEventListener('keydown', e => {
+  if (e.key === 'h' || e.key === 'H') location.hash = '#home';
+  if ('123456'.includes(e.key))        location.hash = '#scene' + e.key;
+  if (e.key === 'd' || e.key === 'D') downloadHTMLPackage();
+});
+
+/* Suspend audio when tab is hidden; resume when visible again */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && audioCtx && audioCtx.state === 'running') {
+    audioCtx.suspend();
+    audioStatusEl.textContent = 'Audio: suspended (tab hidden)';
+  } else if (!document.hidden && audioCtx && audioCtx.state === 'suspended' && globalPlaying) {
+    audioCtx.resume();
+    audioStatusEl.textContent = 'Audio: resumed';
+  }
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   §K  RADIAL NAVIGATION
+   ════════════════════════════════════════════════════════════════════════════ */
+const navOrb      = document.getElementById('navOrb');
+const orbBtn      = document.getElementById('orbBtn');
+const radialMenu  = document.getElementById('radialMenu');
+const radialItems = Array.from(radialMenu.querySelectorAll('.radial-item'));
+
+/** Positions each nav item on a circle arc around the orb. */
+function positionRadialItems() {
+  const n = radialItems.length;
+  const radius = parseInt(
+    getComputedStyle(document.documentElement).getPropertyValue('--radial-radius')
+  ) || 140;
+  radialItems.forEach((el, i) => {
+    const deg = -90 + (i * 360 / n);
+    el.style.transform =
+      `rotate(${deg}deg) translate(${radius}px) rotate(${-deg}deg)`;
+    el.setAttribute('title',
+      (el.getAttribute('data-label') || el.textContent || '').trim());
+  });
+}
+
+function openRadialMenu() {
+  navOrb.classList.add('open');
+  orbBtn.setAttribute('aria-expanded', 'true');
+  radialMenu.setAttribute('aria-hidden', 'false');
+}
+function closeRadialMenu() {
+  navOrb.classList.remove('open');
+  orbBtn.setAttribute('aria-expanded', 'false');
+  radialMenu.setAttribute('aria-hidden', 'true');
+}
+function markRadialActive(hash) {
+  radialItems.forEach(item =>
+    item.classList.toggle('active', item.getAttribute('href') === hash)
+  );
+}
+
+/* Toggle orb on click */
+orbBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  navOrb.classList.contains('open') ? closeRadialMenu() : openRadialMenu();
+});
+
+/* Close when clicking outside the orb */
+document.addEventListener('click', e => {
+  if (!navOrb.contains(e.target)) closeRadialMenu();
+});
+
+/* Navigate on item click */
+radialItems.forEach(item => {
+  item.addEventListener('click', ev => {
+    ev.preventDefault();
+    const href = item.getAttribute('href');
+    closeRadialMenu();
+    setTimeout(() => { location.hash = href; }, 80);
+  });
+});
+
+window.addEventListener('load', () => {
+  positionRadialItems();
+  markRadialActive(location.hash || '#home');
+  /* Ensure all interactive elements are keyboard-reachable */
+  document.querySelectorAll('a, button').forEach(x => x.setAttribute('tabindex', '0'));
+});
+window.addEventListener('resize',     positionRadialItems);
+window.addEventListener('hashchange', () => {
+  showSceneByHash();
+  closeRadialMenu();
+  markRadialActive(location.hash || '#home');
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 1 — CURSOR GLOW TRAIL
+   Renders neon particles that follow the cursor on a full-screen overlay canvas.
+   Colour cycles: neon green → cyan → magenta via phase position.
+   Custom dot replaces the OS cursor on pointer/fine devices (hidden on touch).
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('cursorGlowCanvas');
+  const dot    = document.getElementById('cursorDot');
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  const DPR = devicePixelRatio || 1;
+  let w, h;
+
+  function resize() {
+    w = canvas.width  = window.innerWidth  * DPR;
+    h = canvas.height = window.innerHeight * DPR;
+    canvas.style.width  = window.innerWidth  + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  let mx = -999, my = -999;  /* cursor position in CSS px */
+  let frameCount = 0;
+  const particles = [];      /* active trail particles */
+
+  /* Track cursor; update custom dot position */
+  window.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    if (dot) { dot.style.left = mx + 'px'; dot.style.top = my + 'px'; }
+  }, { passive: true });
+
+  /* Enlarge dot + switch colour when hovering interactive elements */
+  document.querySelectorAll('a, button, .radial-item, .btn, .orb-btn').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      if (!dot) return;
+      dot.style.width      = '20px';
+      dot.style.height     = '20px';
+      dot.style.background = 'var(--accent)';
+      dot.style.boxShadow  = '0 0 14px 6px rgba(255,61,203,0.7)';
+    });
+    el.addEventListener('mouseleave', () => {
+      if (!dot) return;
+      dot.style.width      = '10px';
+      dot.style.height     = '10px';
+      dot.style.background = 'var(--neon)';
+      dot.style.boxShadow  = '0 0 12px 4px rgba(0,255,156,0.8)';
+    });
+  });
+
+  /**
+   * Maps a frame index to one of three neon colour prefixes.
+   * @param {number} t  - monotonic frame counter
+   * @returns {string}  - CSS rgba string with opening paren e.g. "rgba(0,255,156,"
+   */
+  function cycleColor(t) {
+    const phase = (t / 60) % 3;
+    if (phase < 1)      return 'rgba(0,255,156,';   /* neon green */
+    else if (phase < 2) return 'rgba(110,255,255,';  /* cyan       */
+    else                return 'rgba(255,61,203,';   /* magenta    */
+  }
+
+  function loop() {
+    frameCount++;
+    ctx.clearRect(0, 0, w, h);
+
+    /* Spawn one particle per frame (when cursor is in window) */
+    if (mx > 0 && my > 0) {
+      particles.push({
+        x:        mx * DPR + (Math.random() - 0.5) * 6 * DPR,
+        y:        my * DPR + (Math.random() - 0.5) * 6 * DPR,
+        life:     1,
+        size:     (3 + Math.random() * 5) * DPR,
+        vx:       (Math.random() - 0.5) * 1.5,
+        vy:       (Math.random() - 0.5) * 1.5,
+        colorIdx: frameCount,
+      });
+    }
+
+    /* Update and draw each particle (reverse iterate so splice is safe) */
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life  -= 0.025;
+      p.x     += p.vx;
+      p.y     += p.vy;
+      p.size  *= 0.97;   /* shrink over time */
+
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+      const col = cycleColor(p.colorIdx);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0.1, p.size), 0, Math.PI * 2);
+      ctx.fillStyle  = col + (p.life * 0.6) + ')';
+      ctx.shadowColor = col + '0.8)';
+      ctx.shadowBlur  = 8 * DPR;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;  /* reset; affects all subsequent draws if left set */
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 2 — MAGNETIC BUTTONS
+   Buttons (.btn, .orb-btn, .radial-item) are attracted toward the cursor
+   when it enters a 90 px radius, creating a physical "pull" sensation.
+   Clicking any .btn / .orb-btn spawns a neon ripple burst at the click point.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const RADIUS   = 90;    /* magnetic pull radius in CSS px */
+  const STRENGTH = 0.38;  /* pull fraction: 0 = no pull, 1 = cursor snaps to btn */
+
+  const targets = document.querySelectorAll('.btn, .orb-btn, .radial-item');
+
+  window.addEventListener('mousemove', e => {
+    const mx = e.clientX, my = e.clientY;
+    targets.forEach(el => {
+      const r  = el.getBoundingClientRect();
+      const cx = r.left + r.width  / 2;
+      const cy = r.top  + r.height / 2;
+      const dx = mx - cx, dy = my - cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < RADIUS) {
+        const pull = (1 - dist / RADIUS) * STRENGTH;
+        el.style.transform = `translate(${dx * pull}px, ${dy * pull}px)`;
+        el.style.boxShadow = `0 0 ${12 + pull * 30}px rgba(0,255,156,${0.06 + pull * 0.3})`;
+      } else {
+        /* Spring return — let CSS transition handle the snap-back */
+        el.style.transform = '';
+        el.style.boxShadow = '';
+      }
+    });
+  }, { passive: true });
+
+  /* Ripple burst on button click */
+  document.querySelectorAll('.btn, .orb-btn').forEach(el => {
+    el.style.position = 'relative';
+    el.style.overflow = 'hidden';
+    el.addEventListener('click', e => {
+      const r      = el.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      ripple.className  = 'btn-ripple';
+      ripple.style.left = (e.clientX - r.left - 4) + 'px';
+      ripple.style.top  = (e.clientY - r.top  - 4) + 'px';
+      el.appendChild(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove());
+    });
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 3 — PARALLAX STAR FIELD
+   Three depth layers of stars drift downward at different speeds.
+   Mouse movement offsets each layer at different rates (parallax).
+   Stars twinkle via sine-wave opacity; near-layer stars have glow halos.
+   Shooting stars appear randomly (more frequently on strong beats).
+   BUG-FIX: shooting star removal uses reverse for-loop (not forEach+splice).
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('starFieldCanvas'); if (!canvas) return;
+  const ctx    = canvas.getContext('2d');
+  const DPR    = devicePixelRatio || 1;
+  let w, h;
+
+  function resize() {
+    w = canvas.width  = window.innerWidth  * DPR;
+    h = canvas.height = window.innerHeight * DPR;
+    canvas.style.width  = window.innerWidth  + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+  }
+  resize();
+  window.addEventListener('resize', () => { resize(); initStars(); });
+
+  /* Normalised mouse offset (-1 … +1) for parallax */
+  let mx = 0, my = 0;
+  window.addEventListener('mousemove', e => {
+    mx = (e.clientX / window.innerWidth  - 0.5) * 2;
+    my = (e.clientY / window.innerHeight - 0.5) * 2;
+  }, { passive: true });
+
+  /**
+   * Layer definitions
+   * count    — number of stars in layer
+   * speed    — vertical drift speed in px/frame (DPR-independent)
+   * size     — base star radius in logical px
+   * parallax — max pixel offset in response to full mouse deflection
+   * color    — CSS rgba prefix for drawing
+   */
+  const LAYERS = [
+    { count: 180, speed: 0.12, size: 1,   parallax:  8, color: 'rgba(255,255,255,' },
+    { count:  90, speed: 0.28, size: 1.8, parallax: 20, color: 'rgba(110,255,255,' },
+    { count:  40, speed: 0.55, size: 3,   parallax: 42, color: 'rgba(0,255,156,'   },
+  ];
+
+  let stars    = [];
+  let shooters = [];
+
+  function initStars() {
+    stars = [];
+    LAYERS.forEach((layer, li) => {
+      for (let i = 0; i < layer.count; i++) {
+        stars.push({
+          x:             Math.random() * w,
+          y:             Math.random() * h,
+          layer:         li,
+          twinkleOffset: Math.random() * Math.PI * 2,
+          twinkleSpeed:  0.5 + Math.random() * 1.5,
+        });
+      }
+    });
+  }
+  initStars();
+
+  function spawnShooter() {
+    shooters.push({
+      x:     Math.random() * w,
+      y:     Math.random() * h * 0.5,
+      len:   (80 + Math.random() * 120) * DPR,
+      speed: (6  + Math.random() *   8) * DPR,
+      alpha: 1,
+      angle: Math.PI / 4 + (Math.random() - 0.5) * 0.4,
+    });
+  }
+
+  let lastShooterTime = 0;
+
+  function loop(now) {
+    const data   = ensureAnalyserData();
+    const volume = getMiniVol(data);
+    ctx.clearRect(0, 0, w, h);
+
+    /* ── Draw stars ── */
+    stars.forEach(s => {
+      const layer = LAYERS[s.layer];
+
+      /* Drift downward; wrap at bottom */
+      s.y += layer.speed;
+      if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+
+      /* Apply mouse parallax */
+      const px = s.x + mx * layer.parallax * DPR;
+      const py = s.y + my * layer.parallax * DPR;
+
+      /* Twinkle: sine wave per star */
+      const twinkle = 0.5 + 0.5 * Math.sin(now / 1000 * s.twinkleSpeed + s.twinkleOffset);
+      const beat    = 1 + volume * 2;
+      const size    = layer.size * DPR * (0.8 + twinkle * 0.4) * beat;
+      const alpha   = Math.min(1, (0.3 + twinkle * 0.5) * (1 + volume * 0.5));
+
+      /* Near layer: radial glow halo */
+      if (s.layer === 2) {
+        const grd = ctx.createRadialGradient(px, py, 0, px, py, size * 5);
+        grd.addColorStop(0, layer.color + Math.min(1, alpha * 0.9) + ')');
+        grd.addColorStop(1, layer.color + '0)');
+        ctx.beginPath(); ctx.arc(px, py, size * 5, 0, Math.PI * 2);
+        ctx.fillStyle = grd; ctx.fill();
+      }
+
+      /* Star body */
+      ctx.beginPath(); ctx.arc(px, py, Math.max(0.5, size), 0, Math.PI * 2);
+      ctx.fillStyle = layer.color + alpha + ')'; ctx.fill();
+    });
+
+    /* ── Spawn shooting stars ── */
+    const cooldown = volume > 0.15 ? 800 : 3000;
+    if (now - lastShooterTime > cooldown && Math.random() < 0.4) {
+      spawnShooter();
+      lastShooterTime = now;
+    }
+
+    /* ── Draw + update shooting stars (reverse for-loop — safe splice) ── */
+    for (let i = shooters.length - 1; i >= 0; i--) {
+      const s = shooters[i];
+      s.x    += Math.cos(s.angle) * s.speed;
+      s.y    += Math.sin(s.angle) * s.speed;
+      s.alpha -= 0.022;
+
+      if (s.alpha <= 0) { shooters.splice(i, 1); continue; }
+
+      const tail = ctx.createLinearGradient(
+        s.x, s.y,
+        s.x - Math.cos(s.angle) * s.len,
+        s.y - Math.sin(s.angle) * s.len
+      );
+      tail.addColorStop(0, `rgba(255,255,255,${s.alpha})`);
+      tail.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(
+        s.x - Math.cos(s.angle) * s.len,
+        s.y - Math.sin(s.angle) * s.len
+      );
+      ctx.strokeStyle = tail;
+      ctx.lineWidth   = 1.5 * DPR;
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 4 — HOLOGRAPHIC SECTION TRANSITIONS
+   Injects corner brackets, a scan-line overlay, and a HUD badge into every
+   section. Two IntersectionObservers drive:
+     • holo-enter  — materialise animation when section scrolls into view (once)
+     • holo-active — neon border + badge on the most-visible section
+   Hash navigation also fires a sweep scan-line on the target section.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const scenes = document.querySelectorAll('section.scene');
+
+  /* Inject structural elements into each section */
+  scenes.forEach(sec => {
+    sec.style.position = 'relative';   /* needed for absolute children */
+
+    /* Corner bracket decorations */
+    ['tl','tr','bl','br'].forEach(pos => {
+      const el = document.createElement('div');
+      el.className = `holo-corner ${pos}`;
+      sec.appendChild(el);
+    });
+
+    /* Scan-line overlay div */
+    const scan = document.createElement('div');
+    scan.className = 'holo-scan';
+    sec.appendChild(scan);
+
+    /* HUD badge showing the section ID */
+    const badge = document.createElement('div');
+    badge.className = 'holo-badge';
+    badge.textContent = '// ' + (sec.getAttribute('data-scene') || sec.id).toUpperCase();
+    sec.appendChild(badge);
+  });
+
+  /* Observer A — fires enter animation once per section on scroll-in */
+  const enterObs = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('holo-enter');
+        enterObs.unobserve(entry.target);   /* fire once only */
+      }
+    });
+  }, { threshold: 0.08 });
+
+  /* Observer B — tracks which section is currently most visible */
+  const activeObs = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        /* Mark as active only if this entry beats the current champion */
+        const prev = document.querySelector('.scene.holo-active');
+        if (!prev || entry.intersectionRatio > (prev._holoRatio || 0)) {
+          if (prev) prev.classList.remove('holo-active');
+          entry.target._holoRatio = entry.intersectionRatio;
+          entry.target.classList.add('holo-active');
+        }
+      }
+    });
+  }, { threshold: [0.2, 0.5, 0.8] });
+
+  scenes.forEach(sec => {
+    enterObs.observe(sec);
+    activeObs.observe(sec);
+  });
+
+  /**
+   * Fires the vertical scan sweep on the target section.
+   * @param {string} hash - e.g. "#scene1"
+   */
+  function fireScan(hash) {
+    const sec = document.getElementById(hash.replace('#', ''));
+    if (!sec) return;
+    const scan = sec.querySelector('.holo-scan');
+    if (!scan) return;
+
+    /* Reset to top, then animate downward */
+    scan.style.transition = 'none';
+    scan.style.opacity    = '1';
+    scan.style.transform  = 'translateY(-100%)';
+
+    requestAnimationFrame(() => {
+      scan.style.transition = 'transform 0.7s cubic-bezier(0.4,0,0.2,1), opacity 0.3s 0.7s ease';
+      scan.style.transform  = 'translateY(110%)';
+      setTimeout(() => {
+        scan.style.opacity   = '0';
+        scan.style.transform = 'translateY(-100%)';
+      }, 1100);
+    });
+
+    /* Re-trigger the enter animation */
+    sec.classList.remove('holo-enter');
+    requestAnimationFrame(() => sec.classList.add('holo-enter'));
+  }
+
+  window.addEventListener('hashchange', () => fireScan(location.hash));
+  if (location.hash) fireScan(location.hash);
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 5 — AUDIO VISUALIZER WAVEFORM BAR
+   80-bar symmetric spectrum fixed above the footer.
+   Bars map to neon green / cyan / magenta from left to right (mirrored).
+   Idle breathing keeps the bar subtly alive when no audio is playing.
+   Fades in via CSS opacity when audio volume exceeds threshold.
+   BUG-FIX: removed regex on colour string literals; uses a lookup array instead.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  /* Canvas roundRect polyfill for browsers that don't support the 2023 API */
+  if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      r = Math.min(r || 0, w / 2, h / 2);
+      this.moveTo(x + r, y);
+      this.lineTo(x + w - r, y);
+      this.quadraticCurveTo(x + w, y, x + w, y + r);
+      this.lineTo(x + w, y + h - r);
+      this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      this.lineTo(x + r, y + h);
+      this.quadraticCurveTo(x, y + h, x, y + h - r);
+      this.lineTo(x, y + r);
+      this.quadraticCurveTo(x, y, x + r, y);
+      this.closePath();
+    };
+  }
+
+  const canvas = document.getElementById('vizBar'); if (!canvas) return;
+  const ctx    = canvas.getContext('2d');
+  const DPR    = devicePixelRatio || 1;
+  const BARS   = 80;
+  let w, h;
+
+  function resize() {
+    w = canvas.width  = canvas.clientWidth  * DPR;
+    h = canvas.height = canvas.clientHeight * DPR;
+  }
+  resize(); new ResizeObserver(resize).observe(canvas);
+
+  /** Returns the RGB colour triple for bar i (0-indexed, out of BARS). */
+  const BAR_COLORS = [
+    [0,   255, 156],   /* neon green — left third  */
+    [110, 255, 255],   /* cyan       — middle third */
+    [255,  61, 203],   /* magenta    — right third  */
+  ];
+  function barRGB(i) {
+    const zone = Math.floor((i / BARS) * 3);
+    return BAR_COLORS[Math.min(zone, 2)];
+  }
+
+  let idlePhase = 0;
+
+  function loop() {
+    const data   = ensureAnalyserData();
+    const volume = getMiniVol(data);
+
+    /* Show/hide bar based on audio activity */
+    if      (volume > 0.01)  canvas.classList.add('active');
+    else if (volume < 0.005) canvas.classList.remove('active');
+
+    ctx.clearRect(0, 0, w, h);
+    idlePhase += 0.008;
+
+    const half = BARS / 2;
+    const barW = (w / BARS) * 0.72;
+    const gap  = (w / BARS) * 0.28;
+
+    for (let i = 0; i < BARS; i++) {
+      /* Mirror: both halves read from the low end of the spectrum */
+      const src  = i < half ? i : BARS - 1 - i;
+      const idx  = Math.floor(src / half * (data.length / 4));
+      const raw  = data ? data[idx] / 255 : 0;
+
+      /* Idle breathing fallback amplitude */
+      const idle = 0.04 + 0.03 * Math.sin(idlePhase + i * 0.4);
+      const barH = Math.max(idle * h, raw * h * 0.92);
+
+      const x = i * (barW + gap) + gap / 2;
+      const y = (h - barH) / 2;
+
+      const [r, g, b] = barRGB(i);
+      const alpha     = 0.7 + raw * 0.3;
+      const color     = `rgba(${r},${g},${b},${alpha})`;
+
+      /* Vertical gradient per bar */
+      const grd = ctx.createLinearGradient(0, y, 0, y + barH);
+      grd.addColorStop(0,   color);
+      grd.addColorStop(0.5, `rgba(${r},${g},${b},${alpha * 0.5})`);
+      grd.addColorStop(1,   color);
+
+      /* Glow bloom proportional to peak energy */
+      ctx.shadowColor = `rgba(${r},${g},${b},0.6)`;
+      ctx.shadowBlur  = raw > 0.5 ? 14 * DPR : 4 * DPR;
+      ctx.fillStyle   = grd;
+
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, Math.min(barW / 2, 3 * DPR));
+      ctx.fill();
+    }
+
+    ctx.shadowBlur = 0;   /* reset shadow so other draws are unaffected */
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENHANCEMENT 6 — INTERACTIVE BACKGROUND GLITCH
+   On strong audio beats or user click events, 3–6 horizontal scanline slices
+   appear on the glitch canvas (z=1, color-dodge blend).
+   Slices are randomised in position, height, and colour each trigger.
+   Click sets a 12-frame burst; audio auto-triggers a 6-frame burst on peaks.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('glitchCanvas'); if (!canvas) return;
+  const ctx    = canvas.getContext('2d');
+  const DPR    = devicePixelRatio || 1;
+  let w, h;
+
+  function resize() {
+    w = canvas.width  = window.innerWidth  * DPR;
+    h = canvas.height = window.innerHeight * DPR;
+    canvas.style.width  = window.innerWidth  + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  let glitchActive = false;
+  let glitchFrames = 0;           /* countdown: when > 0 draw slices */
+
+  /* User click starts a 12-frame burst */
+  window.addEventListener('click', () => {
+    glitchActive = true;
+    glitchFrames = 12;
+  });
+
+  /* Neon colour palette for glitch slices */
+  const GLITCH_COLORS = [
+    'rgba(0,255,156,',
+    'rgba(110,255,255,',
+    'rgba(255,61,203,',
+  ];
+
+  function loop() {
+    const data   = ensureAnalyserData();
+    const volume = getMiniVol(data);
+
+    ctx.clearRect(0, 0, w, h);
+
+    /* Auto-trigger on beat peaks (only if not already active) */
+    if (volume > 0.2 && !glitchActive) {
+      glitchActive = true;
+      glitchFrames = 6;
+    }
+
+    if (glitchActive && glitchFrames > 0) {
+      glitchFrames--;
+
+      /* Draw 3–6 randomised horizontal slices */
+      const count = 3 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < count; i++) {
+        const sy    = Math.random() * h;
+        const sh    = (4 + Math.random() * 20) * DPR;
+        const sx    = (Math.random() - 0.5) * 40 * DPR;   /* horizontal jitter */
+        const col   = GLITCH_COLORS[Math.floor(Math.random() * GLITCH_COLORS.length)];
+        const alpha = 0.15 + Math.random() * 0.3;
+        ctx.fillStyle = col + alpha + ')';
+        ctx.fillRect(sx, sy, w, sh);
+      }
+
+      if (glitchFrames <= 0) glitchActive = false;
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>
