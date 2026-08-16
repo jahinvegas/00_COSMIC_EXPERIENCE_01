@@ -2165,8 +2165,10 @@ function positionRadialItems() {
   ) || 140;
   radialItems.forEach((el, i) => {
     const deg = -90 + (i * 360 / n);
-    el.style.transform =
-      `rotate(${deg}deg) translate(${radius}px) rotate(${-deg}deg)`;
+    const transform = `rotate(${deg}deg) translate(${radius}px) rotate(${-deg}deg)`;
+    el.style.transform = transform;
+    /* Update stored base transform for magnetic button enhancement */
+    el.dataset.baseTransform = transform;
     el.setAttribute('title',
       (el.getAttribute('data-label') || el.textContent || '').trim());
   });
@@ -2340,6 +2342,11 @@ window.addEventListener('hashchange', () => {
 
   const targets = document.querySelectorAll('.btn, .orb-btn, .radial-item');
 
+  /* Store base transform for each element (especially radial-items which have positioning) */
+  targets.forEach(el => {
+    el.dataset.baseTransform = el.style.transform || '';
+  });
+
   window.addEventListener('mousemove', e => {
     const mx = e.clientX, my = e.clientY;
     targets.forEach(el => {
@@ -2349,13 +2356,17 @@ window.addEventListener('hashchange', () => {
       const dx = mx - cx, dy = my - cy;
       const dist = Math.hypot(dx, dy);
 
+      const baseTransform = el.dataset.baseTransform || '';
+
       if (dist < RADIUS) {
         const pull = (1 - dist / RADIUS) * STRENGTH;
-        el.style.transform = `translate(${dx * pull}px, ${dy * pull}px)`;
+        /* Combine magnetic pull with base transform (radial positioning) */
+        const magneticPull = `translate(${dx * pull}px, ${dy * pull}px)`;
+        el.style.transform = baseTransform ? `${baseTransform} ${magneticPull}` : magneticPull;
         el.style.boxShadow = `0 0 ${12 + pull * 30}px rgba(0,255,156,${0.06 + pull * 0.3})`;
       } else {
-        /* Spring return — let CSS transition handle the snap-back */
-        el.style.transform = '';
+        /* Spring return — restore base transform */
+        el.style.transform = baseTransform;
         el.style.boxShadow = '';
       }
     });
